@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kasir Struk</title>
+<style>
+:root{--bg:#eef2f6;--card:#fff;--ink:#14202e;--mute:#5b6b7c;--line:#d5dde6;--acc:#0b5fff;--accink:#fff;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1720;--card:#18232f;--ink:#e8eef5;--mute:#98a8b8;--line:#2b3a49;--acc:#5b9bff;--accink:#08121f;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f1720;--card:#18232f;--ink:#e8eef5;--mute:#98a8b8;--line:#2b3a49;--acc:#5b9bff;--accink:#08121f;color-scheme:dark}
+*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:900px;margin:0 auto;padding:12px;display:grid;gap:12px}
+@media(min-width:800px){.wrap{grid-template-columns:1fr 290px;align-items:start}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:10px}
+h1{font-size:1.2rem;margin:0 0 8px}h2{font-size:1rem;margin:0 0 8px}
+label{display:block;font-size:.8rem;color:var(--mute);margin-bottom:8px}
+input,select{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px}
+input:focus,select:focus,button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+button{font:inherit;cursor:pointer;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:8px 12px}
+button.pri{background:var(--acc);color:var(--accink);border-color:var(--acc);font-weight:600}
+.tabs{display:flex;gap:6px;margin-bottom:10px;overflow-x:auto}.tabs button[aria-pressed="true"]{background:var(--acc);color:var(--accink);border-color:var(--acc)}
+.it{display:grid;grid-template-columns:1fr 100px 78px 34px;gap:5px;margin-bottom:5px}.qt{display:flex;min-width:0}.qt button{padding:0 9px}.qt input{text-align:center;padding:8px 2px;min-width:0}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.li{display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px solid var(--line);font-size:.88rem}
+table{width:100%;border-collapse:collapse;font-size:.88rem}td,th{padding:6px 4px;border-bottom:1px solid var(--line);text-align:left}td:last-child,th:last-child{text-align:right}
+.mute{color:var(--mute);font-size:.82rem}
+#pv{background:#fff;color:#111;font:12px/1.35 "Courier New",ui-monospace,monospace;width:32ch;margin:0 auto;padding:10px 6px;white-space:pre;overflow-x:auto;border:1px solid var(--line);border-radius:4px}
+#pvbox{position:sticky;top:calc(env(safe-area-inset-top,0px) + 8px)}
+@media print{body{background:#fff}.np{display:none!important}.wrap{display:block;padding:0}#pvbox{position:static}#pv{border:0;margin:0}}
+</style>
+</head>
+<body>
+<datalist id="pl"></datalist>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<div class="wrap">
+<div class="np">
+ <h1>Kasir Struk</h1>
+ <div class="card" style="display:flex;gap:8px;align-items:center;justify-content:space-between"><span id="bts" class="mute">Printer: belum terhubung</span><button id="conn2" class="pri">Hubungkan printer</button></div>
+<div class="tabs" id="tabs"><button data-t="k" aria-pressed="true">Kasir</button><button data-t="h" aria-pressed="false">Riwayat</button><button data-t="l" aria-pressed="false">Laporan</button><button data-t="a" aria-pressed="false">Atur</button></div>
+ <div id="p-k" class="card">
+  <label>Jenis struk<select id="type"></select></label>
+  <div class="row" style="margin:0 0 10px"><button id="scan">Foto dengan kamera</button><button id="scan2">Unggah dari galeri</button><input id="file" type="file" accept="image/*" capture="environment" hidden><input id="file2" type="file" accept="image/*" hidden></div>
+  <div id="form"></div>
+ </div>
+ <div id="p-h" class="card" hidden></div>
+ <div id="p-l" class="card" hidden></div>
+ <div id="p-a" class="card" hidden></div>
+</div>
+<div id="pvbox">
+ <pre id="pv" aria-live="polite"></pre>
+ <div class="row np"><button class="pri" id="print">Simpan dan cetak</button><button id="conn">Sambung printer</button></div>
+ <p class="mute np" id="msg"></p>
+</div>
+</div>
+<script>
+(function(){
+var W=32,$=function(i){return document.getElementById(i)};
+var S={shop:"Toko Maju Jaya",addr:"Jl. Merdeka No. 12",foot:"Terima kasih",admin:{},prod:[],hist:[],n:1};
+try{var j=localStorage.getItem("kasirstruk");if(j)Object.assign(S,JSON.parse(j))}catch(e){}
+function save(){try{localStorage.setItem("kasirstruk",JSON.stringify(S))}catch(e){}}
+var esc=function(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})};
+var fmt=function(n){return Math.round(+n||0).toLocaleString("id-ID")};
+var T={belanja:{n:"Belanja",f:[]},
+pln:{n:"PLN Pascabayar",f:[["nama","Nama"],["id","ID Pelanggan"],["per","Periode"],["stand","Stand meter"]],a:"Tagihan"},
+token:{n:"Token PLN",f:[["nama","Nama"],["id","No meter"],["daya","Tarif/daya"],["kwh","kWh"],["token","Token"]],a:"Nominal"},
+pdam:{n:"PDAM",f:[["nama","Nama"],["id","No pelanggan"],["per","Periode"]],a:"Tagihan"},
+bpjs:{n:"BPJS Kesehatan",f:[["nama","Nama"],["id","No VA"],["per","Periode"]],a:"Tagihan"},
+net:{n:"Internet/Telkom",f:[["nama","Nama"],["id","No pelanggan"],["per","Periode"]],a:"Tagihan"},
+pulsa:{n:"Pulsa/Paket data",f:[["id","Nomor HP"],["prod","Produk"]],a:"Nominal"},
+lain:{n:"Tagihan lain",f:[["nama","Nama"],["id","Nomor"],["per","Periode"]],a:"Tagihan"}};
+var cur="belanja",items=[{n:"",q:1,p:0}],vals={},view=null,ch=null,dev=null;
+$("type").innerHTML=Object.keys(T).map(function(k){return '<option value="'+k+'">'+T[k].n+'</option>'}).join("");
+
+function draft(){
+ var t=T[cur],b=cur=="belanja",tx={no:"INV-"+String(S.n).padStart(4,"0"),ts:Date.now(),t:cur,v:Object.assign({},vals),items:b?items.map(function(x){return Object.assign({},x)}):null};
+ tx.amt=b?items.reduce(function(s,x){return s+(+x.q||0)*(+x.p||0)},0):(+vals.amt||0);
+ tx.adm=b?0:(vals.adm!==undefined&&vals.adm!==""?+vals.adm:(+S.admin[cur]||0));
+ tx.total=tx.amt+tx.adm;tx.bayar=+vals.bayar||0;return tx}
+function lines(tx){
+ var o=[],c=function(s){s=String(s);return " ".repeat(Math.max(0,(W-s.length)>>1))+s},
+ r=function(a,b){a=String(a);b=String(b);var g=W-a.length-b.length;return g>0?a+" ".repeat(g)+b:a.slice(0,Math.max(1,W-b.length-1))+" "+b},d="-".repeat(W),t=T[tx.t];
+ o.push(c(S.shop),c(S.addr),d,r("No",tx.no),r("Tgl",new Date(tx.ts).toLocaleString("id-ID",{dateStyle:"short",timeStyle:"short"})),d,c(t.n.toUpperCase()),"");
+ if(tx.items){tx.items.forEach(function(x){o.push(String(x.n||"-").slice(0,W));o.push(r("  "+(+x.q||0)+" x "+fmt(x.p),fmt((+x.q||0)*(+x.p||0))))})}
+ else{t.f.forEach(function(f){var v=tx.v[f[0]];if(!v)return;if(f[0]=="token"){o.push(f[1]);var m=[1,2,3][S.tok||0],pl=[5,3,2][S.tok||0],g=String(v).replace(/\s/g,"").match(/.{1,4}/g)||[];for(var q=0;q<g.length;q+=pl){var s=g.slice(q,q+pl).join(" "),w=Math.floor(W/m);o.push("\x01"+m+" ".repeat(Math.max(0,(w-s.length)>>1))+s)}}else o.push(r(f[1],v))});
+  o.push(r(t.a,fmt(tx.amt)));if(tx.adm)o.push(r("Biaya admin",fmt(tx.adm)))}
+ o.push(d,r("TOTAL",fmt(tx.total)));
+ if(tx.bayar){o.push(r("Bayar",fmt(tx.bayar)),r("Kembali",fmt(Math.max(tx.bayar-tx.total,0))))}
+ o.push(d,c(S.foot),"",c("Cek layanan lainnya:"),c("amat-bajualan.vercel.app"),"\x02","",c("Powered by Kasir Struk"),c("by Claude AI"),c("Developer Amat Bajualan"));if(tx.re)o.push(c("** CETAK ULANG **"));
+ return o.join("\n")}
+function show(t){$("pv").innerHTML=t.split("\n").map(function(l){if(l=="\x02")return qrsvg();return l.charAt(0)=="\x01"?'<b style="font-size:'+12*l.charAt(1)+'px;line-height:1.2">'+esc(l.slice(2))+'</b>':esc(l)}).join("\n")}
+function pv(tx){view=tx;show(lines(tx))}
+function live(){pv(draft())}
+
+function drawForm(){
+ var t=T[cur],h="";
+ if(cur=="belanja"){items.forEach(function(it,i){h+='<div class="it"><input list="pl" data-i="'+i+'" data-k="n" value="'+esc(it.n)+'" placeholder="Barang" aria-label="Barang"><div class="qt"><button data-m="'+i+'" aria-label="Kurangi">−</button><input data-i="'+i+'" data-k="q" type="number" min="1" value="'+it.q+'" inputmode="numeric" aria-label="Jumlah"><button data-pl="'+i+'" aria-label="Tambah">+</button></div><input data-i="'+i+'" data-k="p" type="number" min="0" value="'+it.p+'" inputmode="numeric" aria-label="Harga"><button data-d="'+i+'" aria-label="Hapus">×</button></div>'});h+='<button id="ai">Tambah barang</button><div style="height:10px"></div>'}
+ else{t.f.forEach(function(f){h+='<label>'+f[1]+'<input data-v="'+f[0]+'" value="'+esc(vals[f[0]])+'"></label>'});
+  if(cur=="token")h+='<label>Ukuran token<select data-z="tok"><option value="0"'+(!+S.tok?" selected":"")+'>Normal</option><option value="1"'+(S.tok==1?" selected":"")+'>Besar (2x)</option><option value="2"'+(S.tok==2?" selected":"")+'>Sangat besar (3x)</option></select></label>';
+  h+='<label>'+t.a+' (Rp)<input data-v="amt" type="number" min="0" inputmode="numeric" value="'+esc(vals.amt)+'"></label><label>Biaya admin (Rp)<input data-v="adm" type="number" min="0" inputmode="numeric" value="'+(vals.adm!==undefined?esc(vals.adm):(+S.admin[cur]||0))+'"></label>'}
+ h+='<label>Dibayar (Rp)<input data-v="bayar" type="number" min="0" inputmode="numeric" value="'+esc(vals.bayar)+'"></label>';
+ $("form").innerHTML=h;live()}
+$("type").addEventListener("change",function(){cur=this.value;vals={};drawForm()});
+$("form").addEventListener("input",function(e){var t=e.target,v=t.getAttribute("data-v"),i=t.getAttribute("data-i");if(t.getAttribute("data-z")){S.tok=t.value;save();live();return}
+ if(v)vals[v]=t.value;else if(i!==null){var it=items[i],k=t.getAttribute("data-k");it[k]=t.value;
+  if(k=="n"){var p=S.prod.filter(function(x){return x.n==t.value})[0];if(p&&!+it.p){it.p=p.p;drawForm();return}}}live()});
+$("form").addEventListener("click",function(e){var mi=e.target.getAttribute("data-m"),pi=e.target.getAttribute("data-pl");if(mi!==null){items[mi].q=Math.max(1,(+items[mi].q||1)-1);drawForm();return}if(pi!==null){items[pi].q=(+items[pi].q||0)+1;drawForm();return}var d=e.target.getAttribute("data-d");
+ if(d!==null){items.splice(+d,1);if(!items.length)items.push({n:"",q:1,p:0});drawForm()}
+ if(e.target.id=="ai"){items.push({n:"",q:1,p:0});drawForm()}});
+
+function bar(m){$("msg").textContent=m}
+function qrm(){try{var q=window.qrcode(0,"M");q.addData("https://amat-bajualan.vercel.app/");q.make();var n=q.getModuleCount(),m=[],r,c;for(r=0;r<n;r++){m[r]=[];for(c=0;c<n;c++)m[r][c]=q.isDark(r,c)}return m}catch(e){return null}}
+function qrsvg(){var m=qrm();if(!m)return "";var n=m.length,k=3,z=2,t=(n+2*z)*k,p="";m.forEach(function(row,r){row.forEach(function(v,c){if(v)p+="M"+((c+z)*k)+" "+((r+z)*k)+"h"+k+"v"+k+"h-"+k+"z"})});return '<svg width="'+t+'" height="'+t+'" viewBox="0 0 '+t+' '+t+'" shape-rendering="crispEdges" style="display:block;margin:2px auto" role="img" aria-label="QR amat-bajualan.vercel.app"><rect width="'+t+'" height="'+t+'" fill="#fff"/><path d="'+p+'" fill="#000"/></svg>'}
+function qrbytes(){var m=qrm();if(!m)return [];var n=m.length,s=5,z=2,t=(n+2*z)*s,wb=Math.ceil(t/8),d=[],y,xb,i;for(y=0;y<t;y++){var r=Math.floor(y/s)-z;for(xb=0;xb<wb;xb++){var b=0;for(i=0;i<8;i++){var x=xb*8+i,c=Math.floor(x/s)-z;if(x<t&&r>=0&&r<n&&c>=0&&c<n&&m[r][c])b|=128>>i}d.push(b)}}return [27,97,1,29,118,48,0,wb&255,wb>>8,t&255,t>>8].concat(d,[27,97,0])}
+function bytes(txt){var out=[27,64,27,122,0],e=new TextEncoder();txt.split("\n").forEach(function(l){if(l=="\x02"){out.push.apply(out,qrbytes());return}var m=l.charAt(0)=="\x01",s=(m?l.slice(2):l).replace(/[\u2013\u2014]/g,"-").replace(/[\u201c\u201d]/g,'"').replace(/[\u2018\u2019]/g,"'").replace(/[^\x00-\x7F]/g,"");if(m)out.push(29,33,(l.charAt(1)-1)*17);out.push.apply(out,e.encode(s));out.push(10);if(m)out.push(29,33,0)});out.push(10,10,10);return new Uint8Array(out)}
+function bytesOld(txt){var s=txt.replace(/[—–]/g,"-").replace(/[“”]/g,'"').replace(/[‘’]/g,"'").replace(/[^\x00-\x7F]/g,"");var b=new TextEncoder().encode(s),a=new Uint8Array(b.length+9);a.set([27,64,27,122,0]);a.set(b,5);a.set([10,10,10,10],b.length+5);return a}
+async function conn(){
+ var d=dev=await navigator.bluetooth.requestDevice({acceptAllDevices:true,optionalServices:["000018f0-0000-1000-8000-00805f9b34fb","e7810a71-73ae-499d-8c15-faa9aef0c3f2","0000ff00-0000-1000-8000-00805f9b34fb","0000ffe0-0000-1000-8000-00805f9b34fb","00001101-0000-1000-8000-00805f9b34fb","49535343-fe7d-4ae5-8fa9-9fafd205e455"]});
+ var g=await d.gatt.connect(),sv=await g.getPrimaryServices();
+ for(var s of sv){var cs=await s.getCharacteristics();for(var c of cs){if(c.properties.write||c.properties.writeWithoutResponse){ch=c;return d.name}}}
+ throw new Error("Printer tidak dikenali")}
+async function send(txt){var a=bytes(txt);for(var i=0;i<a.length;i+=100){var p=a.slice(i,i+100);if(ch.properties.writeWithoutResponse)await ch.writeValueWithoutResponse(p);else await ch.writeValue(p);await new Promise(function(r){setTimeout(r,50)})}}
+async function out(tx){
+ if(navigator.bluetooth){try{if(!ch||!dev||!dev.gatt.connected){bar("Pilih printer...");var n=await conn();stat("tersambung ("+n+")");bar("Tersambung ke "+n)}await send(lines(tx));bar("Struk terkirim ke printer");return}catch(e){ch=null;bar("Bluetooth gagal ("+(e.message||"dibatalkan")+"). Memakai cetak biasa.")}}
+ else bar("Bluetooth tidak tersedia di sini. Memakai cetak biasa.");
+ pv(tx);window.print()}
+function stat(t){$("bts").textContent="Printer: "+t}
+$("conn2").addEventListener("click",function(){$("conn").click()});
+$("conn").addEventListener("click",async function(){if(!navigator.bluetooth){bar("Bluetooth tidak tersedia di peramban ini. Buka di Chrome Android.");return}try{bar("Pilih printer...");var n=await conn();stat("tersambung ("+n+")");bar("Tersambung ke "+n)}catch(e){ch=null;stat("belum terhubung");bar("Gagal: "+(e.message||"dibatalkan"))}});
+$("print").addEventListener("click",function(){
+ var tx=view;
+ if(!tx.re){tx=draft();if(tx.total<=0){bar("Isi barang atau nominal dulu.");return}S.hist.unshift(tx);S.n++;save();vals={};items=[{n:"",q:1,p:0}];drawForm();view=tx;show(lines(tx))}
+ out(tx)});
+
+$("scan").addEventListener("click",function(){$("file").click()});
+$("scan2").addEventListener("click",function(){$("file2").click()});
+$("file2").addEventListener("change",function(){var f=this.files[0];this.value="";if(!f)return;var dt=new DataTransfer();dt.items.add(f);$("file").files=dt.files;$("file").dispatchEvent(new Event("change"))});
+$("file").addEventListener("change",async function(){
+ var f=this.files[0];this.value="";if(!f)return;
+ var sm=window.claude&&claude.use?await claude.use("sample"):null;
+ if(!sm){bar("Fitur baca foto tidak tersedia di sini.");return}
+ var t=T[cur],keys=cur=="belanja"?'{"items":[{"n":"nama barang","q":jumlah,"p":harga satuan}]}':'{'+t.f.map(function(x){return '"'+x[0]+'":"'+x[1]+'"'}).concat(['"amt":nominal angka tanpa titik']).join(",")+'}';
+ bar("Membaca foto...");
+ try{var r=await sm.json("Baca foto struk atau tagihan ini. Jawab hanya dengan JSON, tanpa teks lain, dengan bentuk "+keys+". Kosongkan nilai yang tidak terlihat. Jangan menebak angka.",{images:[f]});
+  if(cur=="belanja"&&r.items&&r.items.length)items=r.items.map(function(x){return {n:String(x.n||""),q:+x.q||1,p:+x.p||0}});
+  else Object.keys(r).forEach(function(k){if(k!="items"&&r[k]!=null&&r[k]!=="")vals[k]=String(r[k])});
+  drawForm();bar("Selesai dibaca. Periksa dulu semua isian, terutama angka, sebelum mencetak.")}
+ catch(e){bar("Gagal membaca foto"+(e&&e.code=="not_granted"?": izin ditolak.":"."))}});
+
+function drawHist(){var h='<h2>Riwayat transaksi</h2>';
+ if(!S.hist.length)h+='<p class="mute">Belum ada transaksi.</p>';
+ S.hist.slice(0,60).forEach(function(x,i){h+='<div class="li"><span>'+esc(x.no)+' · '+esc(T[x.t].n)+'<br><span class="mute">'+new Date(x.ts).toLocaleString("id-ID",{dateStyle:"short",timeStyle:"short"})+'</span></span><span>Rp '+fmt(x.total)+'<br><button data-r="'+i+'">Cetak ulang</button></span></div>'});
+ $("p-h").innerHTML=h}
+$("p-h").addEventListener("click",function(e){var i=e.target.getAttribute("data-r");if(i===null)return;var tx=Object.assign({},S.hist[i],{re:true});pv(tx);out(tx)});
+
+var lm="d";
+function drawRep(){
+ var g={},ty={};S.hist.forEach(function(x){var k=new Date(x.ts).toISOString().slice(0,lm=="d"?10:7);g[k]=g[k]||[0,0];g[k][0]++;g[k][1]+=x.total;ty[x.t]=(ty[x.t]||0)+x.total});
+ var h='<h2>Laporan</h2><label>Per<select id="lm"><option value="d"'+(lm=="d"?" selected":"")+'>Hari</option><option value="m"'+(lm=="m"?" selected":"")+'>Bulan</option></select></label><table><tr><th>Tanggal</th><th>Struk</th><th>Total</th></tr>';
+ Object.keys(g).sort().reverse().forEach(function(k){h+='<tr><td>'+k+'</td><td>'+g[k][0]+'</td><td>'+fmt(g[k][1])+'</td></tr>'});
+ h+='</table><h2 style="margin-top:14px">Total per jenis</h2><table>';
+ Object.keys(ty).forEach(function(k){h+='<tr><td>'+esc(T[k].n)+'</td><td>'+fmt(ty[k])+'</td></tr>'});
+ $("p-l").innerHTML=h+'</table>'+(S.hist.length?'':'<p class="mute">Belum ada data.</p>')}
+$("p-l").addEventListener("change",function(e){if(e.target.id=="lm"){lm=e.target.value;drawRep()}});
+
+function drawSet(){
+ var h='<h2>Toko</h2><label>Nama toko<input data-s="shop" value="'+esc(S.shop)+'"></label><label>Alamat dan telepon<input data-s="addr" value="'+esc(S.addr)+'"></label><label>Catatan kaki<input data-s="foot" value="'+esc(S.foot)+'"></label><h2>Biaya admin per layanan (Rp)</h2>';
+ Object.keys(T).forEach(function(k){if(k!="belanja")h+='<label>'+T[k].n+'<input type="number" min="0" inputmode="numeric" data-a="'+k+'" value="'+(+S.admin[k]||0)+'"></label>'});
+ h+='<h2>Daftar produk</h2>';
+ S.prod.forEach(function(p,i){h+='<div class="li"><span>'+esc(p.n)+'</span><span>Rp '+fmt(p.p)+' <button data-x="'+i+'" aria-label="Hapus">×</button></span></div>'});
+ h+='<div class="it" style="grid-template-columns:1fr 100px auto;margin-top:8px"><input id="pn" placeholder="Nama produk"><input id="pp" type="number" min="0" inputmode="numeric" placeholder="Harga"><button id="pa">Tambah</button></div><p class="mute">Data tersimpan di peramban HP ini saja. Jangan hapus data situs agar riwayat aman.</p>';
+ $("p-a").innerHTML=h;
+ $("pl").innerHTML=S.prod.map(function(p){return '<option value="'+esc(p.n)+'">'}).join("")}
+$("p-a").addEventListener("input",function(e){var s=e.target.getAttribute("data-s"),a=e.target.getAttribute("data-a");
+ if(s)S[s]=e.target.value;if(a)S.admin[a]=+e.target.value||0;save();live()});
+$("p-a").addEventListener("click",function(e){var x=e.target.getAttribute("data-x");
+ if(x!==null){S.prod.splice(+x,1);save();drawSet()}
+ if(e.target.id=="pa"){var n=$("pn").value.trim();if(n){S.prod.push({n:n,p:+$("pp").value||0});save();drawSet()}}});
+
+$("tabs").addEventListener("click",function(e){var t=e.target.getAttribute("data-t");if(!t)return;
+ [].forEach.call($("tabs").children,function(b){b.setAttribute("aria-pressed",b.getAttribute("data-t")==t)});
+ ["k","h","l","a"].forEach(function(k){$("p-"+k).hidden=k!=t});
+ if(t=="h")drawHist();if(t=="l")drawRep();if(t=="a")drawSet();if(t=="k")live()});
+drawSet();drawForm();
+})();
+</script>
+</body>
+</html>
