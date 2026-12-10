@@ -1,0 +1,1819 @@
+<!DOCTYPE html>
+<html lang="id" class="h-full">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b5fff">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Kasir Struk">
+  <link rel="manifest" href="./manifest.json">
+  <title>Kasir Struk — POS &amp; Printer Thermal</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'sans-serif'],
+            mono: ['"Courier New"', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'monospace']
+          }
+        }
+      }
+    };
+  </script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+  <style>
+    :root {
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    body {
+      padding-top: var(--safe-top);
+      padding-bottom: var(--safe-bottom);
+      -webkit-tap-highlight-color: transparent;
+    }
+    #pv {
+      background: #ffffff;
+      color: #111827;
+      font-family: "Courier New", ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      line-height: 1.38;
+      white-space: pre;
+      overflow-x: auto;
+      box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.08), 0 4px 10px -2px rgba(0, 0, 0, 0.04);
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    @media print {
+      body {
+        background: #ffffff !important;
+        padding: 0 !important;
+        margin: 0 !important;
+      }
+      .np { display: none !important; }
+      .print-only-wrap {
+        display: block !important;
+        max-width: 100% !important;
+        padding: 0 !important;
+        margin: 0 !important;
+      }
+      #pvbox {
+        position: static !important;
+        box-shadow: none !important;
+        border: none !important;
+        padding: 0 !important;
+        background: transparent !important;
+      }
+      #pv {
+        box-shadow: none !important;
+        border: none !important;
+        margin: 0 !important;
+        padding: 0 !important;
+      }
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-full transition-colors duration-150">
+  <datalist id="pl"></datalist>
+
+  <div class="max-w-5xl mx-auto px-3 sm:px-5 py-4 print-only-wrap">
+    <!-- Header Bar -->
+    <header class="np flex flex-wrap items-center justify-between gap-3 mb-4">
+      <div class="flex items-center gap-2.5">
+        <div class="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-sm font-bold text-lg">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-lg font-bold tracking-tight leading-tight">Kasir Struk</h1>
+          <p class="text-xs text-slate-500 dark:text-slate-400" id="headerShopName">Toko Maju Jaya</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button id="installPwaBtn" type="button" hidden
+          class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-sm transition flex items-center gap-1.5">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+          </svg>
+          Pasang Aplikasi
+        </button>
+
+        <button id="themeToggle" type="button" title="Ubah Tema" aria-label="Ubah Tema"
+          class="p-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition">
+          <svg id="sunIcon" class="w-5 h-5 hidden dark:block" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/>
+          </svg>
+          <svg id="moonIcon" class="w-5 h-5 block dark:hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main 2-Column Layout -->
+    <div class="grid grid-cols-1 lg:grid-cols-[1fr_340px] gap-4 items-start">
+      <!-- Left Column: Controls & Forms -->
+      <div class="np space-y-3">
+        <!-- Printer Bluetooth Status Card -->
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-3.5 shadow-sm">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span id="btDot" class="w-2.5 h-2.5 rounded-full bg-slate-400 shrink-0"></span>
+              <span id="bts" class="text-sm font-medium text-slate-700 dark:text-slate-200 truncate">Printer: belum terhubung</span>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button id="btHelpBtn" type="button" title="Bantuan Koneksi Bluetooth"
+                class="px-2.5 py-1.5 text-xs font-medium rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 transition">
+                Kendala?
+              </button>
+              <button id="testPrintBtn" type="button" hidden
+                class="px-2.5 py-1.5 text-xs font-medium rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 transition">
+                Tes Cetak
+              </button>
+              <button id="conn2" type="button"
+                class="px-3.5 py-1.5 text-xs font-semibold rounded-xl bg-blue-600 hover:bg-blue-700 text-white shadow-sm transition">
+                Hubungkan Printer
+              </button>
+            </div>
+          </div>
+
+          <!-- Panel Bantuan Koneksi Bluetooth -->
+          <div id="btHelpBox" hidden class="mt-3 pt-3 border-t border-slate-100 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-300 space-y-1.5">
+            <p class="font-semibold text-slate-800 dark:text-slate-100">Tips jika printer Bluetooth tidak muncul / gagal terhubung:</p>
+            <ul class="list-disc pl-4 space-y-1">
+              <li><strong>Wajib HTTPS &amp; Chrome:</strong> Buka aplikasi melalui alamat <code>https://...</code> (misalnya link Vercel) menggunakan <strong>Google Chrome</strong> di Android/Laptop.</li>
+              <li><strong>Nyalakan GPS / Lokasi HP:</strong> Di Android, izin pencarian Bluetooth membutuhkan fitur <strong>Lokasi (GPS)</strong> dalam keadaan aktif.</li>
+              <li><strong>Jangan dipasangkan lewat Pengaturan HP dulu:</strong> Biarkan printer menyala dan belum terhubung ke perangkat lain, lalu langsung tekan <strong>Hubungkan Printer</strong> di aplikasi ini.</li>
+              <li><strong>Printer Bluetooth Klasik (Non-BLE):</strong> Beberapa printer lama hanya mendukung Bluetooth Classic (SPP). Jika tetap tidak terdeteksi, tekan <strong>Simpan &amp; Cetak</strong> lalu pilih aplikasi cetak seperti <em>RawBT</em>, atau gunakan tombol <strong>Gambar PNG</strong>.</li>
+            </ul>
+          </div>
+        </div>
+
+        <!-- Navigation Tabs -->
+        <nav class="flex gap-1.5 p-1 bg-slate-200/80 dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-x-auto no-scrollbar" id="tabs" role="tablist">
+          <button type="button" data-t="k" aria-pressed="true"
+            class="flex-1 py-2 px-3 rounded-xl text-sm font-semibold transition whitespace-nowrap bg-white dark:bg-slate-800 text-blue-600 dark:text-blue-400 shadow-sm">
+            Kasir
+          </button>
+          <button type="button" data-t="h" aria-pressed="false"
+            class="flex-1 py-2 px-3 rounded-xl text-sm font-medium transition whitespace-nowrap text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white">
+            Riwayat
+          </button>
+          <button type="button" data-t="l" aria-pressed="false"
+            class="flex-1 py-2 px-3 rounded-xl text-sm font-medium transition whitespace-nowrap text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white">
+            Laporan
+          </button>
+          <button type="button" data-t="a" aria-pressed="false"
+            class="flex-1 py-2 px-3 rounded-xl text-sm font-medium transition whitespace-nowrap text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white">
+            Atur
+          </button>
+        </nav>
+
+        <!-- Tab 1: Kasir -->
+        <section id="p-k" class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm space-y-4">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label for="type" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Jenis Struk / Layanan</label>
+              <select id="type" class="w-full rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 px-3 py-2 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500"></select>
+            </div>
+            <div>
+              <div class="flex items-center justify-between mb-1">
+                <label class="block text-xs font-medium text-slate-500 dark:text-slate-400">Isi Otomatis dari Foto (AI / OCR)</label>
+                <label class="inline-flex items-center gap-1 text-[11px] text-slate-500 dark:text-slate-400 cursor-pointer select-none">
+                  <input id="autoTypeChk" type="checkbox" checked class="rounded border-slate-300 text-blue-600 focus:ring-blue-500">
+                  Auto jenis
+                </label>
+              </div>
+              <div class="grid grid-cols-3 gap-1.5">
+                <button id="scan" type="button"
+                  class="flex items-center justify-center gap-1 px-2 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 transition">
+                  <svg class="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/>
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/>
+                  </svg>
+                  Kamera
+                </button>
+                <button id="scan2" type="button"
+                  class="flex items-center justify-center gap-1 px-2 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 transition">
+                  <svg class="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+                  </svg>
+                  Galeri
+                </button>
+                <button id="pasteBtn" type="button" title="Tempel gambar dari papan klip / screenshot"
+                  class="flex items-center justify-center gap-1 px-2 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 transition">
+                  <svg class="w-4 h-4 text-purple-600 dark:text-purple-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/>
+                  </svg>
+                  Tempel
+                </button>
+              </div>
+              <input id="file" type="file" accept="image/*" capture="environment" hidden>
+              <input id="file2" type="file" accept="image/*" hidden>
+            </div>
+          </div>
+
+          <div id="ocrStatus" class="hidden text-xs px-3 py-2 rounded-xl bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800"></div>
+
+          <div id="form" class="space-y-3"></div>
+        </section>
+
+        <!-- Tab 2: Riwayat -->
+        <section id="p-h" hidden class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm"></section>
+
+        <!-- Tab 3: Laporan -->
+        <section id="p-l" hidden class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm"></section>
+
+        <!-- Tab 4: Pengaturan -->
+        <section id="p-a" hidden class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm"></section>
+      </div>
+
+      <!-- Right Column: Live Receipt Preview & Print Actions -->
+      <aside id="pvbox" class="lg:sticky lg:top-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm space-y-3">
+        <div class="np flex items-center justify-between">
+          <span class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Pratinjau Struk</span>
+          <span id="paperBadge" class="text-[11px] font-mono px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">58mm (32ch)</span>
+        </div>
+
+        <div class="bg-slate-200/70 dark:bg-slate-950/70 rounded-xl p-3 flex justify-center overflow-x-auto">
+          <pre id="pv" aria-live="polite" class="px-3 py-3 rounded-sm border border-slate-200"></pre>
+        </div>
+
+        <div class="np space-y-2">
+          <button id="print" type="button"
+            class="w-full py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-[0.99] text-white font-semibold text-sm shadow-sm transition flex items-center justify-center gap-2">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/>
+            </svg>
+            Simpan &amp; Cetak Struk
+          </button>
+
+          <div class="grid grid-cols-2 gap-2">
+            <button id="conn" type="button"
+              class="py-2 px-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-xs font-semibold transition flex items-center justify-center gap-1.5">
+              <svg class="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M7 7l10 10-5 5V2l5 5L7 17"/>
+              </svg>
+              Bluetooth
+            </button>
+            <button id="saveImg" type="button"
+              class="py-2 px-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-xs font-semibold transition flex items-center justify-center gap-1.5">
+              <svg class="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+              </svg>
+              Gambar PNG
+            </button>
+          </div>
+
+          <button id="newDraft" type="button" hidden
+            class="w-full py-2 px-3 rounded-xl border border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 text-xs font-semibold transition">
+            + Buat Transaksi Baru
+          </button>
+        </div>
+
+        <p id="msg" class="np text-xs text-slate-600 dark:text-slate-300 min-h-[1.25rem] leading-relaxed"></p>
+      </aside>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      var $ = function (id) { return document.getElementById(id); };
+
+      /* Registrasi Service Worker PWA (untuk dukungan Install & Share Target) */
+      if ("serviceWorker" in navigator && window.isSecureContext) {
+        navigator.serviceWorker.register("./sw.js").catch(function () {});
+      }
+
+      /* Tangkap Prompt Install Aplikasi PWA */
+      var deferredInstallPrompt = null;
+      window.addEventListener("beforeinstallprompt", function (e) {
+        e.preventDefault();
+        deferredInstallPrompt = e;
+        $("installPwaBtn").hidden = false;
+      });
+      $("installPwaBtn").addEventListener("click", async function () {
+        if (!deferredInstallPrompt) return;
+        deferredInstallPrompt.prompt();
+        var choice = await deferredInstallPrompt.userChoice;
+        if (choice && choice.outcome === "accepted") {
+          $("installPwaBtn").hidden = true;
+        }
+        deferredInstallPrompt = null;
+      });
+
+      /* State Utama Aplikasi (tersimpan di localStorage) */
+      var S = {
+        shop: "Toko Maju Jaya",
+        addr: "Jl. Merdeka No. 12",
+        foot: "Terima kasih",
+        qrUrl: "https://amat-bajualan.vercel.app/",
+        showQr: true,
+        width: 32,
+        tok: 1,
+        theme: "auto",
+        geminiKey: "",
+        admin: {},
+        adminL: {},
+        prod: [],
+        hist: [],
+        n: 1
+      };
+
+      try {
+        var j = localStorage.getItem("kasirstruk");
+        if (j) Object.assign(S, JSON.parse(j));
+      } catch (e) {}
+
+      function save() {
+        try {
+          localStorage.setItem("kasirstruk", JSON.stringify(S));
+        } catch (e) {}
+      }
+
+      /* Manajemen Tema Gelap / Terang */
+      function applyTheme() {
+        var isDark = S.theme === "dark" || (S.theme !== "light" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+        document.documentElement.classList.toggle("dark", isDark);
+      }
+      applyTheme();
+      $("themeToggle").addEventListener("click", function () {
+        var isCurrentlyDark = document.documentElement.classList.contains("dark");
+        S.theme = isCurrentlyDark ? "light" : "dark";
+        save();
+        applyTheme();
+      });
+
+      var esc = function (s) {
+        return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) {
+          return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c];
+        });
+      };
+      var fmt = function (n) {
+        return Math.round(+n || 0).toLocaleString("id-ID");
+      };
+
+      /* Daftar Jenis Layanan & Kolom Input */
+      var T = {
+        belanja: { n: "Belanja", f: [] },
+        pln: { n: "PLN Pascabayar", f: [["nama", "Nama"], ["id", "ID Pelanggan"], ["per", "Periode"], ["stand", "Stand meter"]], a: "Tagihan" },
+        token: { n: "Token PLN", f: [["nama", "Nama"], ["id", "No meter"], ["daya", "Tarif/daya"], ["kwh", "kWh"], ["token", "Token"]], a: "Nominal" },
+        pdam: { n: "PDAM", f: [["nama", "Nama"], ["id", "No pelanggan"], ["per", "Periode"]], a: "Tagihan" },
+        bpjs: { n: "BPJS Kesehatan", f: [["nama", "Nama"], ["id", "No VA"], ["per", "Periode"]], a: "Tagihan" },
+        net: { n: "Internet/Telkom", f: [["nama", "Nama"], ["id", "No pelanggan"], ["per", "Periode"]], a: "Tagihan" },
+        pulsa: { n: "Pulsa/Paket data", f: [["id", "Nomor HP"], ["prod", "Produk"]], a: "Nominal" },
+        lain: { n: "Tagihan lain", f: [["nama", "Nama"], ["id", "Nomor"], ["per", "Periode"]], a: "Tagihan" }
+      };
+
+      var cur = "belanja";
+      var items = [{ n: "", q: 1, p: 0 }];
+      var vals = {};
+      var view = null;
+      var ch = null;
+      var dev = null;
+      var histQuery = "";
+      var lm = "d";
+
+      $("type").innerHTML = Object.keys(T).map(function (k) {
+        return '<option value="' + k + '">' + T[k].n + "</option>";
+      }).join("");
+
+      function updateHeader() {
+        $("headerShopName").textContent = S.shop || "Kasir Struk";
+        $("paperBadge").textContent = (+S.width === 48 ? "80mm (48ch)" : "58mm (32ch)");
+        $("pv").style.width = (+S.width === 48 ? "48ch" : "32ch");
+      }
+      updateHeader();
+
+      /* Menyusun objek transaksi draft dari input saat ini */
+      function draft() {
+        var b = cur === "belanja";
+        var tx = {
+          no: "INV-" + String(S.n).padStart(4, "0"),
+          ts: Date.now(),
+          t: cur,
+          v: Object.assign({}, vals),
+          items: b ? items.map(function (x) { return Object.assign({}, x); }) : null
+        };
+        tx.amt = b
+          ? items.reduce(function (s, x) { return s + (+x.q || 0) * (+x.p || 0); }, 0)
+          : (+vals.amt || 0);
+        tx.adm = b
+          ? 0
+          : (vals.adm !== undefined && vals.adm !== "" ? +vals.adm : (+S.admin[cur] || 0));
+        tx.adl = b
+          ? 0
+          : (vals.adl !== undefined && vals.adl !== "" ? +vals.adl : (+(S.adminL || {})[cur] || 0));
+        tx.total = tx.amt + tx.adl + tx.adm;
+        tx.bayar = 0;
+        return tx;
+      }
+
+      /* Menyusun baris teks struk sesuai lebar karakter kertas (32ch / 48ch) */
+      function lines(tx) {
+        var W = +S.width || 32;
+        var o = [];
+        var c = function (s) {
+          s = String(s || "");
+          if (s.length >= W) return s.slice(0, W);
+          return " ".repeat(Math.max(0, (W - s.length) >> 1)) + s;
+        };
+        var r = function (a, b) {
+          a = String(a || "");
+          b = String(b || "");
+          var g = W - a.length - b.length;
+          return g > 0
+            ? a + " ".repeat(g) + b
+            : a.slice(0, Math.max(1, W - b.length - 1)) + " " + b;
+        };
+        var d = "-".repeat(W);
+        var t = T[tx.t] || T.lain;
+
+        o.push(
+          c(S.shop),
+          c(S.addr),
+          d,
+          r("No", tx.no),
+          r("Tgl", new Date(tx.ts).toLocaleString("id-ID", { dateStyle: "short", timeStyle: "short" })),
+          d,
+          c(t.n.toUpperCase()),
+          ""
+        );
+
+        if (tx.items) {
+          tx.items.forEach(function (x) {
+            o.push(String(x.n || "-").slice(0, W));
+            o.push(r("  " + (+x.q || 0) + " x " + fmt(x.p), fmt((+x.q || 0) * (+x.p || 0))));
+          });
+        } else {
+          t.f.forEach(function (f) {
+            var v = tx.v[f[0]];
+            if (!v) return;
+            if (f[0] === "token") {
+              o.push(f[1]);
+              var m = [1, 2, 3][+S.tok || 0];
+              var pl = W >= 48 ? [7, 4, 3][+S.tok || 0] : [5, 3, 2][+S.tok || 0];
+              var g = String(v).replace(/\s/g, "").match(/.{1,4}/g) || [];
+              for (var q = 0; q < g.length; q += pl) {
+                var s = g.slice(q, q + pl).join(" ");
+                var w = Math.floor(W / m);
+                o.push("\x01" + m + " ".repeat(Math.max(0, (w - s.length) >> 1)) + s);
+              }
+            } else {
+              o.push(r(f[1], v));
+            }
+          });
+          o.push(r(t.a, fmt(tx.amt)));
+          if (tx.adl) o.push(r("Admin layanan", fmt(tx.adl)));
+          if (tx.adm) o.push(r("Admin outlet", fmt(tx.adm)));
+        }
+
+        o.push(d, r("TOTAL", fmt(tx.total)));
+
+        o.push(d, c(S.foot));
+        if (S.showQr !== false && S.qrUrl) {
+          var cleanUrl = String(S.qrUrl).replace(/^https?:\/\//i, "").replace(/\/$/, "");
+          o.push("", c("Cek layanan lainnya:"), c(cleanUrl), "\x02");
+        }
+        o.push("", c("Powered by Kasir Struk"), c("Developer Amat Bajualan"));
+        if (tx.re) o.push(c("** CETAK ULANG **"));
+        return o.join("\n");
+      }
+
+      function show(t) {
+        $("pv").innerHTML = t.split("\n").map(function (l) {
+          if (l === "\x02") return qrsvg();
+          return l.charAt(0) === "\x01"
+            ? '<b style="font-size:' + (12 * l.charAt(1)) + 'px;line-height:1.25;display:inline-block;margin:2px 0">' + esc(l.slice(2)) + "</b>"
+            : esc(l);
+        }).join("\n");
+      }
+
+      function pv(tx) {
+        view = tx;
+        $("newDraft").hidden = !tx.saved && !tx.re;
+        show(lines(tx));
+      }
+
+      function live() {
+        pv(draft());
+      }
+
+      /* Render Formulir Input Transaksi */
+      function drawForm() {
+        var t = T[cur];
+        var h = "";
+
+        if (cur === "belanja") {
+          h += '<div class="space-y-2">';
+          items.forEach(function (it, i) {
+            h += '<div class="grid grid-cols-[1fr_92px_84px_34px] gap-1.5 items-center">' +
+              '<input list="pl" data-i="' + i + '" data-k="n" value="' + esc(it.n) + '" placeholder="Nama barang" aria-label="Barang" class="w-full rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 px-2.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">' +
+              '<div class="flex items-center rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 overflow-hidden">' +
+                '<button type="button" data-m="' + i + '" aria-label="Kurangi" class="px-2 py-2 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 font-bold">−</button>' +
+                '<input data-i="' + i + '" data-k="q" type="number" min="1" value="' + it.q + '" inputmode="numeric" aria-label="Jumlah" class="w-full text-center bg-transparent text-sm py-2 focus:outline-none">' +
+                '<button type="button" data-pl="' + i + '" aria-label="Tambah" class="px-2 py-2 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 font-bold">+</button>' +
+              '</div>' +
+              '<input data-i="' + i + '" data-k="p" type="number" min="0" value="' + it.p + '" placeholder="Harga" inputmode="numeric" aria-label="Harga" class="w-full rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 px-2 py-2 text-sm text-right focus:outline-none focus:ring-2 focus:ring-blue-500">' +
+              '<button type="button" data-d="' + i + '" aria-label="Hapus" class="h-9 rounded-xl border border-rose-200 dark:border-rose-900/50 bg-rose-50 dark:bg-rose-950/30 text-rose-600 dark:text-rose-400 hover:bg-rose-100 font-bold">×</button>' +
+            '</div>';
+          });
+          h += '</div>' +
+            '<button id="ai" type="button" class="mt-2 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 hover:bg-blue-100 transition">+ Tambah Baris Barang</button>';
+        } else {
+          h += '<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">';
+          t.f.forEach(function (f) {
+            var spanFull = f[0] === "token" || f[0] === "nama" ? "sm:col-span-2" : "";
+            h += '<div class="' + spanFull + '"><label class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">' + f[1] + '</label>' +
+              '<input data-v="' + f[0] + '" value="' + esc(vals[f[0]]) + '" placeholder="Masukkan ' + f[1].toLowerCase() + '" class="w-full rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"></div>';
+          });
+          if (cur === "token") {
+            h += '<div class="sm:col-span-2"><label class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Ukuran Angka Token di Struk</label>' +
+              '<select data-z="tok" class="w-full rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 px-3 py-2 text-sm">' +
+                '<option value="0"' + (!+S.tok ? " selected" : "") + '>Normal (1x)</option>' +
+                '<option value="1"' + (+S.tok === 1 ? " selected" : "") + '>Besar (2x - Direkomendasikan)</option>' +
+                '<option value="2"' + (+S.tok === 2 ? " selected" : "") + '>Sangat Besar (3x)</option>' +
+              '</select></div>';
+          }
+          h += '</div>';
+
+          var adlVal = vals.adl !== undefined ? esc(vals.adl) : (+(S.adminL || {})[cur] || 0);
+          var admVal = vals.adm !== undefined ? esc(vals.adm) : (+S.admin[cur] || 0);
+          h += '<div><label class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">' + t.a + ' (Rp)</label>' +
+            '<input data-v="amt" type="number" min="0" inputmode="numeric" placeholder="0" value="' + esc(vals.amt) + '" class="w-full rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 px-3 py-2 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500"></div>' +
+            '<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">' +
+              '<div><label class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Admin Layanan (Rp)</label>' +
+              '<input data-v="adl" type="number" min="0" inputmode="numeric" value="' + adlVal + '" class="w-full rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"></div>' +
+              '<div><label class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Admin Outlet (Rp)</label>' +
+              '<input data-v="adm" type="number" min="0" inputmode="numeric" value="' + admVal + '" class="w-full rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"></div>' +
+            '</div>';
+        }
+
+        /* Ringkasan Total Tagihan Langsung */
+        h += '<div class="pt-2 border-t border-slate-100 dark:border-slate-800">' +
+          '<div id="summaryBar" class="flex items-center justify-between bg-slate-100 dark:bg-slate-800/80 rounded-xl px-3.5 py-2.5 text-sm"></div>' +
+        '</div>';
+
+        $("form").innerHTML = h;
+        updateSummaryBar();
+        live();
+      }
+
+      function updateSummaryBar() {
+        var el = $("summaryBar");
+        if (!el) return;
+        var tx = draft();
+        var totalAdmin = (tx.adl || 0) + (tx.adm || 0);
+        el.innerHTML = '<div><span class="text-xs text-slate-500 dark:text-slate-400 block">Total Pembayaran</span><span class="font-bold text-base text-slate-900 dark:text-white">Rp ' + fmt(tx.total) + '</span></div>' +
+          (totalAdmin > 0
+            ? '<div class="text-right"><span class="text-xs text-slate-500 dark:text-slate-400 block">Total Admin</span><span class="font-semibold text-blue-600 dark:text-blue-400">Rp ' + fmt(totalAdmin) + '</span></div>'
+            : '');
+      }
+
+      $("type").addEventListener("change", function () {
+        cur = this.value;
+        vals = {};
+        $("ocrStatus").classList.add("hidden");
+        drawForm();
+      });
+
+      $("form").addEventListener("input", function (e) {
+        var t = e.target;
+        var v = t.getAttribute("data-v");
+        var i = t.getAttribute("data-i");
+        if (t.getAttribute("data-z")) {
+          S.tok = +t.value;
+          save();
+          live();
+          return;
+        }
+        if (v) {
+          vals[v] = t.value;
+        } else if (i !== null) {
+          var it = items[i];
+          var k = t.getAttribute("data-k");
+          it[k] = t.value;
+          if (k === "n") {
+            var p = S.prod.filter(function (x) { return x.n.toLowerCase() === t.value.trim().toLowerCase(); })[0];
+            if (p && !+it.p) {
+              it.p = p.p;
+              drawForm();
+              return;
+            }
+          }
+        }
+        updateSummaryBar();
+        live();
+      });
+
+      $("form").addEventListener("click", function (e) {
+        var btn = e.target.closest("button");
+        if (!btn) return;
+        var mi = btn.getAttribute("data-m");
+        var pi = btn.getAttribute("data-pl");
+        if (mi !== null) {
+          items[mi].q = Math.max(1, (+items[mi].q || 1) - 1);
+          drawForm();
+          return;
+        }
+        if (pi !== null) {
+          items[pi].q = (+items[pi].q || 0) + 1;
+          drawForm();
+          return;
+        }
+        var d = btn.getAttribute("data-d");
+        if (d !== null) {
+          items.splice(+d, 1);
+          if (!items.length) items.push({ n: "", q: 1, p: 0 });
+          drawForm();
+          return;
+        }
+        if (btn.id === "ai") {
+          items.push({ n: "", q: 1, p: 0 });
+          drawForm();
+        }
+      });
+
+      $("newDraft").addEventListener("click", function () {
+        vals = {};
+        items = [{ n: "", q: 1, p: 0 }];
+        drawForm();
+        bar("Siap untuk transaksi baru.");
+      });
+
+      function bar(m) {
+        $("msg").textContent = m;
+      }
+
+      /* QR Code Matrix, SVG & ESC/POS Raster Bytes */
+      function qrm() {
+        if (S.showQr === false || !S.qrUrl) return null;
+        try {
+          var q = window.qrcode(0, "M");
+          q.addData(S.qrUrl);
+          q.make();
+          var n = q.getModuleCount();
+          var m = [];
+          for (var r = 0; r < n; r++) {
+            m[r] = [];
+            for (var c = 0; c < n; c++) m[r][c] = q.isDark(r, c);
+          }
+          return m;
+        } catch (e) {
+          return null;
+        }
+      }
+
+      function qrsvg() {
+        var m = qrm();
+        if (!m) return "";
+        var n = m.length, k = 3, z = 2, t = (n + 2 * z) * k, p = "";
+        m.forEach(function (row, r) {
+          row.forEach(function (v, c) {
+            if (v) p += "M" + ((c + z) * k) + " " + ((r + z) * k) + "h" + k + "v" + k + "h-" + k + "z";
+          });
+        });
+        return '<svg width="' + t + '" height="' + t + '" viewBox="0 0 ' + t + ' ' + t + '" shape-rendering="crispEdges" style="display:block;margin:4px auto" role="img" aria-label="QR Code"><rect width="' + t + '" height="' + t + '" fill="#fff"/><path d="' + p + '" fill="#000"/></svg>';
+      }
+
+      function qrbytes() {
+        var m = qrm();
+        if (!m) return [];
+        var n = m.length, s = 5, z = 2, t = (n + 2 * z) * s, wb = Math.ceil(t / 8), d = [];
+        for (var y = 0; y < t; y++) {
+          var r = Math.floor(y / s) - z;
+          for (var xb = 0; xb < wb; xb++) {
+            var b = 0;
+            for (var i = 0; i < 8; i++) {
+              var x = xb * 8 + i;
+              var c = Math.floor(x / s) - z;
+              if (x < t && r >= 0 && r < n && c >= 0 && c < n && m[r][c]) b |= 128 >> i;
+            }
+            d.push(b);
+          }
+        }
+        return [27, 97, 1, 29, 118, 48, 0, wb & 255, wb >> 8, t & 255, t >> 8].concat(d, [27, 97, 0]);
+      }
+
+      function bytes(txt) {
+        var out = [27, 64, 27, 122, 0];
+        var e = new TextEncoder();
+        txt.split("\n").forEach(function (l) {
+          if (l === "\x02") {
+            out.push.apply(out, qrbytes());
+            return;
+          }
+          var m = l.charAt(0) === "\x01";
+          var s = (m ? l.slice(2) : l)
+            .replace(/[\u2013\u2014]/g, "-")
+            .replace(/[\u201c\u201d]/g, '"')
+            .replace(/[\u2018\u2019]/g, "'")
+            .replace(/[^\x00-\x7F]/g, "");
+          if (m) out.push(29, 33, (l.charAt(1) - 1) * 17);
+          out.push.apply(out, e.encode(s));
+          out.push(10);
+          if (m) out.push(29, 33, 0);
+        });
+        out.push(10, 10, 10, 10);
+        return new Uint8Array(out);
+      }
+
+      /* Web Bluetooth Printer Thermal */
+      var PRINTER_SERVICES = [
+        "000018f0-0000-1000-8000-00805f9b34fb",
+        "e7810a71-73ae-499d-8c15-faa9aef0c3f2",
+        "0000ff00-0000-1000-8000-00805f9b34fb",
+        "0000ffe0-0000-1000-8000-00805f9b34fb",
+        "00001101-0000-1000-8000-00805f9b34fb",
+        "49535343-fe7d-4ae5-8fa9-9fafd205e455",
+        "0000af30-0000-1000-8000-00805f9b34fb",
+        "0000ae30-0000-1000-8000-00805f9b34fb",
+        "bef8d6c9-9c21-4c9e-b632-bd58c1009f9f",
+        "0000fee7-0000-1000-8000-00805f9b34fb",
+        "0000fff0-0000-1000-8000-00805f9b34fb"
+      ];
+
+      function checkBluetoothSupport() {
+        if (!window.isSecureContext) {
+          return "Web Bluetooth wajib dijalankan lewat HTTPS (seperti Vercel) atau localhost, tidak bisa dari file lokal.";
+        }
+        if (!navigator.bluetooth) {
+          return "Browser ini tidak mendukung Web Bluetooth. Gunakan Google Chrome di Android atau Laptop.";
+        }
+        return null;
+      }
+
+      function explainBtError(e) {
+        var msg = (e && e.message) ? e.message : String(e || "");
+        if (/User cancelled/i.test(msg) || (e && e.name === "NotFoundError")) {
+          return "Pencarian dibatalkan atau printer tidak ditemukan. Pastikan printer menyala, dekat HP, dan GPS/Lokasi HP aktif.";
+        }
+        if (/SecurityError|not allowed to access/i.test(msg)) {
+          return "Layanan Bluetooth printer diblokir browser. Coba matikan lalu nyalakan ulang printer.";
+        }
+        if (/GATT|NetworkError|disconnected/i.test(msg)) {
+          return "Koneksi GATT terputus. Pastikan printer tidak sedang terhubung ke aplikasi lain.";
+        }
+        return msg || "Gagal menghubungkan printer.";
+      }
+
+      function stat(t, connected) {
+        $("bts").textContent = "Printer: " + t;
+        $("btDot").className = "w-2.5 h-2.5 rounded-full shrink-0 " + (connected ? "bg-emerald-500 animate-pulse" : "bg-slate-400");
+        $("testPrintBtn").hidden = !connected;
+      }
+
+      async function conn() {
+        var unsup = checkBluetoothSupport();
+        if (unsup) throw new Error(unsup);
+
+        var d = dev = await navigator.bluetooth.requestDevice({
+          acceptAllDevices: true,
+          optionalServices: PRINTER_SERVICES
+        });
+
+        d.addEventListener("gattserverdisconnected", function () {
+          ch = null;
+          stat("terputus", false);
+          bar("Koneksi printer Bluetooth terputus.");
+        });
+
+        var g = await d.gatt.connect();
+        var sv = await g.getPrimaryServices();
+        var fallbackChar = null;
+
+        for (var i = 0; i < sv.length; i++) {
+          var s = sv[i];
+          if (s.uuid.indexOf("00001800") === 0 || s.uuid.indexOf("00001801") === 0) continue;
+          try {
+            var cs = await s.getCharacteristics();
+            for (var j = 0; j < cs.length; j++) {
+              var c = cs[j];
+              if (c.properties.writeWithoutResponse) {
+                ch = c;
+                return d.name || "Printer BLE";
+              }
+              if (c.properties.write && !fallbackChar) {
+                fallbackChar = c;
+              }
+            }
+          } catch (err) {}
+        }
+
+        if (fallbackChar) {
+          ch = fallbackChar;
+          return d.name || "Printer BLE";
+        }
+        throw new Error("Karakteristik cetak tidak ditemukan. Printer mungkin hanya mendukung Bluetooth Classic (non-BLE).");
+      }
+
+      async function send(txt) {
+        var a = bytes(txt);
+        var chunkSize = 80;
+        for (var i = 0; i < a.length; i += chunkSize) {
+          var p = a.slice(i, i + chunkSize);
+          if (ch.properties.writeWithoutResponse) await ch.writeValueWithoutResponse(p);
+          else await ch.writeValue(p);
+          await new Promise(function (r) { setTimeout(r, 45); });
+        }
+      }
+
+      async function out(tx) {
+        var unsup = checkBluetoothSupport();
+        if (!unsup) {
+          try {
+            if (!ch || !dev || !dev.gatt.connected) {
+              bar("Memilih printer Bluetooth...");
+              var n = await conn();
+              stat("tersambung (" + n + ")", true);
+              bar("Tersambung ke " + n);
+            }
+            await send(lines(tx));
+            bar("Struk berhasil dikirim ke printer Bluetooth.");
+            return;
+          } catch (e) {
+            ch = null;
+            stat("belum terhubung", false);
+            bar("Bluetooth: " + explainBtError(e) + " Beralih ke cetak browser...");
+          }
+        } else {
+          bar(unsup + " Menggunakan cetak browser...");
+        }
+        pv(tx);
+        setTimeout(function () { window.print(); }, 150);
+      }
+
+      $("btHelpBtn").addEventListener("click", function () {
+        $("btHelpBox").hidden = !$("btHelpBox").hidden;
+      });
+
+      $("conn2").addEventListener("click", function () { $("conn").click(); });
+      $("conn").addEventListener("click", async function () {
+        var unsup = checkBluetoothSupport();
+        if (unsup) {
+          $("btHelpBox").hidden = false;
+          bar(unsup);
+          return;
+        }
+        try {
+          bar("Memindai perangkat Bluetooth...");
+          var n = await conn();
+          stat("tersambung (" + n + ")", true);
+          bar("Berhasil tersambung ke " + n);
+        } catch (e) {
+          ch = null;
+          stat("belum terhubung", false);
+          bar("Gagal: " + explainBtError(e));
+        }
+      });
+
+      $("testPrintBtn").addEventListener("click", async function () {
+        if (!ch || !dev || !dev.gatt.connected) {
+          bar("Printer belum tersambung.");
+          return;
+        }
+        try {
+          var W = +S.width || 32;
+          var d = "-".repeat(W);
+          var testTxt = [
+            "TES CETAK PRINTER",
+            S.shop,
+            d,
+            "Koneksi Bluetooth OK!",
+            "Lebar kertas: " + W + " karakter",
+            d,
+            ""
+          ].join("\n");
+          await send(testTxt);
+          bar("Tes cetak berhasil dikirim.");
+        } catch (e) {
+          bar("Tes cetak gagal: " + explainBtError(e));
+        }
+      });
+
+      $("print").addEventListener("click", function () {
+        var tx = view;
+        if (!tx.re && !tx.saved) {
+          tx = draft();
+          if (tx.total <= 0) {
+            bar("Isi barang atau nominal tagihan terlebih dahulu.");
+            return;
+          }
+          tx.saved = true;
+          S.hist.unshift(tx);
+          S.n++;
+          save();
+          vals = {};
+          items = [{ n: "", q: 1, p: 0 }];
+          drawForm();
+          pv(tx);
+        }
+        out(tx);
+      });
+
+      /* Ekspor Struk ke Gambar PNG */
+      $("saveImg").addEventListener("click", function () {
+        var tx = view || draft();
+        var txtLines = lines(tx).split("\n");
+        var W = +S.width || 32;
+        var charW = 8.4;
+        var lineH = 19;
+        var padX = 20;
+        var padY = 24;
+        var qrMatrix = qrm();
+        var qrScale = 4;
+        var qrQuiet = 2;
+        var qrPx = qrMatrix ? (qrMatrix.length + 2 * qrQuiet) * qrScale : 0;
+
+        var totalH = padY * 2;
+        txtLines.forEach(function (l) {
+          if (l === "\x02") totalH += qrPx + 12;
+          else if (l.charAt(0) === "\x01") totalH += lineH * (+l.charAt(1) || 1) + 4;
+          else totalH += lineH;
+        });
+
+        var canvasW = Math.round(W * charW + padX * 2);
+        var canvas = document.createElement("canvas");
+        canvas.width = canvasW * 2;
+        canvas.height = totalH * 2;
+        var ctx = canvas.getContext("2d");
+        ctx.scale(2, 2);
+
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, canvasW, totalH);
+        ctx.fillStyle = "#111827";
+        ctx.textBaseline = "top";
+
+        var y = padY;
+        txtLines.forEach(function (l) {
+          if (l === "\x02") {
+            if (qrMatrix) {
+              var startX = Math.floor((canvasW - qrPx) / 2);
+              for (var r = 0; r < qrMatrix.length; r++) {
+                for (var c = 0; c < qrMatrix.length; c++) {
+                  if (qrMatrix[r][c]) {
+                    ctx.fillRect(startX + (c + qrQuiet) * qrScale, y + (r + qrQuiet) * qrScale, qrScale, qrScale);
+                  }
+                }
+              }
+              y += qrPx + 12;
+            }
+            return;
+          }
+          if (l.charAt(0) === "\x01") {
+            var mult = +l.charAt(1) || 1;
+            ctx.font = "bold " + (14 * mult) + "px 'Courier New', monospace";
+            ctx.fillText(l.slice(2), padX, y);
+            y += lineH * mult + 4;
+          } else {
+            ctx.font = "14px 'Courier New', monospace";
+            ctx.fillText(l, padX, y);
+            y += lineH;
+          }
+        });
+
+        canvas.toBlob(function (blob) {
+          if (!blob) return;
+          var fileName = (tx.no || "struk") + ".png";
+          var file = new File([blob], fileName, { type: "image/png" });
+          if (navigator.canShare && navigator.canShare({ files: [file] })) {
+            navigator.share({ files: [file], title: "Struk " + tx.no }).catch(function () {});
+          } else {
+            var a = document.createElement("a");
+            a.href = URL.createObjectURL(blob);
+            a.download = fileName;
+            a.click();
+            setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000);
+          }
+          bar("Gambar struk (" + fileName + ") siap disimpan/dibagikan.");
+        }, "image/png");
+      });
+
+      /* Ekstraksi Teks Struk: Kamera, Galeri, Tempel Papan Klip & Web Share Target */
+      $("scan").addEventListener("click", function () { $("file").click(); });
+      $("scan2").addEventListener("click", function () { $("file2").click(); });
+      $("file2").addEventListener("change", function () {
+        var f = this.files[0];
+        this.value = "";
+        if (f) processReceiptImage(f, $("autoTypeChk").checked);
+      });
+      $("file").addEventListener("change", function () {
+        var f = this.files[0];
+        this.value = "";
+        if (f) processReceiptImage(f, $("autoTypeChk").checked);
+      });
+
+      /* Tombol Tempel Gambar dari Clipboard & Shortcut Ctrl+V */
+      $("pasteBtn").addEventListener("click", async function () {
+        if (!navigator.clipboard || !navigator.clipboard.read) {
+          bar("Browser tidak mendukung baca papan klip otomatis. Gunakan tombol Galeri atau tekan Ctrl+V.");
+          return;
+        }
+        try {
+          var clipItems = await navigator.clipboard.read();
+          for (var i = 0; i < clipItems.length; i++) {
+            var imgType = clipItems[i].types.find(function (tp) { return tp.indexOf("image/") === 0; });
+            if (imgType) {
+              var blob = await clipItems[i].getType(imgType);
+              processReceiptImage(blob, $("autoTypeChk").checked);
+              return;
+            }
+          }
+          bar("Tidak ada gambar di papan klip HP. Salin gambar/screenshot dulu.");
+        } catch (err) {
+          bar("Izin tempel ditolak browser. Gunakan tombol Galeri.");
+        }
+      });
+
+      document.addEventListener("paste", function (e) {
+        if (!e.clipboardData || !e.clipboardData.items) return;
+        for (var i = 0; i < e.clipboardData.items.length; i++) {
+          var item = e.clipboardData.items[i];
+          if (item.type.indexOf("image/") === 0) {
+            var file = item.getAsFile();
+            if (file) {
+              processReceiptImage(file, $("autoTypeChk").checked);
+              break;
+            }
+          }
+        }
+      });
+
+      /* Perkecil gambar sebelum dikirim ke Gemini API agar hemat kuota & cepat di HP */
+      function resizeImageToBase64(file, maxDim) {
+        return new Promise(function (resolve, reject) {
+          var reader = new FileReader();
+          reader.onerror = function () {
+            reject(new Error("Gagal membaca file gambar."));
+          };
+          reader.onload = function (ev) {
+            var img = new Image();
+            img.onerror = function () {
+              reject(new Error("Format gambar tidak didukung."));
+            };
+            img.onload = function () {
+              var w = img.width, h = img.height;
+              if (w > maxDim || h > maxDim) {
+                if (w > h) { h = Math.round(h * maxDim / w); w = maxDim; }
+                else { w = Math.round(w * maxDim / h); h = maxDim; }
+              }
+              var c = document.createElement("canvas");
+              c.width = w;
+              c.height = h;
+              var ctx = c.getContext("2d");
+              ctx.drawImage(img, 0, 0, w, h);
+              var dataUrl = c.toDataURL("image/jpeg", 0.85);
+              resolve({
+                mimeType: "image/jpeg",
+                data: dataUrl.split(",")[1]
+              });
+            };
+            img.src = ev.target.result;
+          };
+          reader.readAsDataURL(file);
+        });
+      }
+
+      async function fetchGeminiWithRetry(model, apiKey, bodyObj) {
+        var url = "https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent?key=" + encodeURIComponent(apiKey);
+        var delay = 1000;
+        for (var attempt = 0; attempt < 3; attempt++) {
+          var res = await fetch(url, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(bodyObj)
+          });
+          var json = await res.json();
+          if (res.ok) return json;
+          if ((res.status === 429 || res.status >= 500) && attempt < 2) {
+            await new Promise(function (r) { setTimeout(r, delay); });
+            delay *= 2;
+            continue;
+          }
+          var errMsg = (json && json.error && json.error.message) ? json.error.message : ("HTTP " + res.status);
+          throw new Error(errMsg);
+        }
+      }
+
+      async function scanWithGemini(file, apiKey, autoDetect) {
+        var imgObj = await resizeImageToBase64(file, 1280);
+        var t = T[cur];
+
+        var schemaDesc;
+        if (autoDetect) {
+          schemaDesc = '{"detectedType":"belanja|pln|token|pdam|bpjs|net|pulsa|lain",' +
+            '"items":[{"n":"nama barang","q":1,"p":0}],' +
+            '"nama":"Nama Pelanggan","id":"IDPEL/No Meter/No HP/VA","per":"Periode BL/TH",' +
+            '"stand":"Stand meter","daya":"Tarif/Daya","kwh":"Jumlah kWh","token":"20 digit token PLN",' +
+            '"prod":"Nama produk pulsa/data","amt":0,"adl":0}';
+        } else if (cur === "belanja") {
+          schemaDesc = '{"items":[{"n":"nama barang","q":jumlah_angka,"p":harga_satuan_angka}]}';
+        } else {
+          schemaDesc = '{' + t.f.map(function (x) { return '"' + x[0] + '":"' + x[1] + '"'; })
+            .concat(['"amt":nominal_tagihan_pokok_angka', '"adl":biaya_admin_tertera_angka']).join(",") + '}';
+        }
+
+        var promptText = "Baca foto struk belanja atau bukti tagihan/pembayaran PPOB ini dengan teliti. " +
+          "Jawab HANYA dengan JSON valid sesuai format: " + schemaDesc + ". " +
+          "Aturan penting: " +
+          (autoDetect ? "0. Tentukan 'detectedType' paling sesuai: 'token' (jika ada nomor token/stroom listrik 20 digit), 'pln' (tagihan listrik pascabayar), 'pdam' (air), 'bpjs' (kesehatan), 'net' (internet/wifi/indihome/telkom), 'pulsa' (pulsa/paket data), 'belanja' (daftar barang belanjaan), atau 'lain' (transfer/tagihan umum). " : "") +
+          "1. Kosongkan string (\"\") atau 0 jika nilai tidak terlihat di foto. Jangan menebak angka. " +
+          "2. Untuk 'amt', isi HANYA nominal tagihan pokok (misal RP TAG PLN, Nominal Token, Tagihan), TANPA biaya admin dan TANPA total bayar. " +
+          "3. Untuk 'adl', isi dengan biaya admin bank/aplikasi yang tertera di foto (misal Admin Bank, Biaya Admin). " +
+          "4. Untuk 'per', isi periode tagihan (misal BL/TH). Untuk 'id', isi nomor pelanggan/IDPEL/No Meter/No HP. Untuk 'token', isi 20 digit nomor token PLN.";
+
+        var payload = {
+          contents: [{
+            parts: [
+              { text: promptText },
+              { inline_data: { mime_type: imgObj.mimeType, data: imgObj.data } }
+            ]
+          }],
+          generationConfig: {
+            temperature: 0.1,
+            responseMimeType: "application/json"
+          }
+        };
+
+        var json;
+        try {
+          json = await fetchGeminiWithRetry("gemini-3-flash-preview", apiKey.trim(), payload);
+        } catch (primaryErr) {
+          json = await fetchGeminiWithRetry("gemini-2.5-flash", apiKey.trim(), payload);
+        }
+
+        var rawText = (json && json.candidates && json.candidates[0] && json.candidates[0].content && json.candidates[0].content.parts[0].text) || "{}";
+        rawText = rawText.replace(/^```json\s*/i, "").replace(/```\s*$/i, "").trim();
+        return JSON.parse(rawText);
+      }
+
+      function parseReceiptText(text, type) {
+        var clean = text.replace(/\r/g, "");
+        var linesArr = clean.split("\n").map(function (l) { return l.trim(); }).filter(Boolean);
+        var out = {};
+
+        var tokenMatch = clean.match(/(\d{4}[\s-]+\d{4}[\s-]+\d{4}[\s-]+\d{4}[\s-]+\d{4})/);
+        if (tokenMatch) out.token = tokenMatch[1].replace(/\s+/g, " ");
+
+        var hpMatch = clean.match(/\b(08\d{8,12}|\+628\d{8,11})\b/);
+        if (hpMatch) out.id = hpMatch[1];
+
+        var idMatch = clean.match(/\b(\d{10,16})\b/);
+        if (!out.id && idMatch) out.id = idMatch[1];
+
+        linesArr.forEach(function (line) {
+          var low = line.toLowerCase();
+          var valPart = line.split(/[:=]/).slice(1).join(":").trim();
+          if (/nama/i.test(low) && valPart && !out.nama) out.nama = valPart.slice(0, 28);
+          if (/(bl\/th|periode)/i.test(low) && valPart) out.per = valPart;
+          if (/(tarif|daya)/i.test(low) && valPart) out.daya = valPart;
+          if (/kwh/i.test(low) && valPart) out.kwh = valPart;
+          if (/stand/i.test(low) && valPart) out.stand = valPart;
+          if (/(biaya\s*admin|admin\s*bank|adm)/i.test(low) && valPart) {
+            var admNum = parseInt(valPart.replace(/[^\d]/g, ""), 10);
+            if (!isNaN(admNum)) out.adl = admNum;
+          }
+          if (/(rp\s*tag|tagihan|nominal)/i.test(low) && !/total/i.test(low) && valPart) {
+            var tagNum = parseInt(valPart.replace(/[^\d]/g, ""), 10);
+            if (!isNaN(tagNum) && tagNum >= 1000) out.amt = tagNum;
+          }
+        });
+
+        var nums = [];
+        linesArr.forEach(function (line) {
+          var m = line.match(/(?:rp\.?\s*)?(\d{1,3}(?:[.,]\d{3})+|\d{4,9})/gi);
+          if (m) {
+            m.forEach(function (raw) {
+              var val = parseInt(raw.replace(/[^\d]/g, ""), 10);
+              if (!isNaN(val) && val >= 500) nums.push(val);
+            });
+          }
+        });
+
+        if (type === "belanja") {
+          var parsedItems = [];
+          linesArr.forEach(function (line) {
+            var m = line.match(/^([a-zA-Z0-9\s\-\/\.]{2,26})\s+(\d+)\s*[xX*]\s*(\d[\d.,]*)/);
+            if (m) {
+              parsedItems.push({
+                n: m[1].trim(),
+                q: parseInt(m[2], 10) || 1,
+                p: parseInt(m[3].replace(/[^\d]/g, ""), 10) || 0
+              });
+            }
+          });
+          if (parsedItems.length) out.items = parsedItems;
+        } else if (nums.length && !out.amt) {
+          var plausible = nums.filter(function (n) { return String(n).length <= 8 && n !== out.adl; });
+          if (plausible.length) {
+            out.amt = Math.max.apply(null, plausible);
+          }
+        }
+        return out;
+      }
+
+      async function processReceiptImage(file, autoDetect) {
+        var statusEl = $("ocrStatus");
+        statusEl.classList.remove("hidden");
+        var key = (S.geminiKey || "").trim();
+
+        /* 1. Gunakan Google Gemini Vision API jika API Key tersedia */
+        if (key) {
+          statusEl.textContent = "Membaca foto struk dengan AI Gemini...";
+          bar("AI Gemini sedang menganalisis foto...");
+          try {
+            var r = await scanWithGemini(file, key, autoDetect);
+            if (autoDetect && r.detectedType && T[r.detectedType]) {
+              cur = r.detectedType;
+              $("type").value = cur;
+            }
+            vals = {};
+            if (cur === "belanja" && r.items && r.items.length) {
+              items = r.items.map(function (x) {
+                return { n: String(x.n || ""), q: +x.q || 1, p: +x.p || 0 };
+              });
+            } else {
+              Object.keys(r).forEach(function (k) {
+                if (k !== "items" && k !== "detectedType" && r[k] != null && r[k] !== "" && r[k] !== 0) {
+                  vals[k] = String(r[k]);
+                }
+              });
+            }
+            drawForm();
+            statusEl.textContent = "Selesai dibaca (" + T[cur].n + ")! Periksa kembali semua kolom angka sebelum mencetak.";
+            bar("Selesai dibaca oleh Gemini AI. Periksa isian lalu tekan Simpan & Cetak Struk.");
+            return;
+          } catch (err) {
+            statusEl.textContent = "Gemini API gagal (" + err.message + "). Mencoba OCR lokal...";
+            bar("Gemini API gagal: " + err.message);
+          }
+        }
+
+        /* 2. Fallback ke OCR Lokal (Tesseract.js) */
+        statusEl.textContent = "Membaca teks foto dengan OCR lokal... (Isi Gemini API Key di tab Atur agar hasil jauh lebih akurat)";
+        bar("Membaca teks dari foto...");
+        try {
+          if (!window.Tesseract) throw new Error("Library OCR tidak tersedia.");
+          var result = await Tesseract.recognize(file, "ind+eng");
+          var rawText = result.data.text || "";
+          if (autoDetect) {
+            if (/(\d{4}[\s-]+\d{4}[\s-]+\d{4}[\s-]+\d{4}[\s-]+\d{4})/.test(rawText) || /stroom|token/i.test(rawText)) cur = "token";
+            else if (/idpel|pln|tagihan listrik/i.test(rawText)) cur = "pln";
+            else if (/pdam|air/i.test(rawText)) cur = "pdam";
+            else if (/bpjs/i.test(rawText)) cur = "bpjs";
+            else if (/\b08\d{8,12}\b/.test(rawText)) cur = "pulsa";
+            $("type").value = cur;
+          }
+          var parsed = parseReceiptText(rawText, cur);
+          vals = {};
+          if (cur === "belanja" && parsed.items && parsed.items.length) {
+            items = parsed.items;
+          } else {
+            Object.keys(parsed).forEach(function (k) {
+              if (k !== "items" && parsed[k] !== undefined && parsed[k] !== "") {
+                vals[k] = String(parsed[k]);
+              }
+            });
+          }
+          drawForm();
+          statusEl.textContent = "OCR lokal selesai (" + T[cur].n + "). Periksa semua kolom sebelum mencetak.";
+          bar("Selesai membaca foto. Periksa kembali isian sebelum mencetak.");
+        } catch (e) {
+          statusEl.textContent = "Gagal membaca foto otomatis. Silakan ketik manual atau masukkan Gemini API Key di tab Atur.";
+          bar("Gagal membaca foto otomatis.");
+        }
+      }
+
+      /* Cek apakah aplikasi baru saja dibuka dari Menu Bagikan (Web Share Target) */
+      async function checkIncomingSharedImage() {
+        var params = new URLSearchParams(window.location.search);
+        if (!params.has("shared")) return;
+        try {
+          window.history.replaceState({}, document.title, window.location.pathname);
+          if ("caches" in window) {
+            var cache = await caches.open("kasir-share-cache");
+            var resp = await cache.match("/shared-receipt-image");
+            if (resp) {
+              var blob = await resp.blob();
+              await cache.delete("/shared-receipt-image");
+              if (blob && blob.size > 0) {
+                bar("Gambar diterima dari menu Bagikan! Memproses struk...");
+                processReceiptImage(blob, true);
+              }
+            }
+          }
+        } catch (e) {}
+      }
+
+      /* Tab 2: Riwayat Transaksi */
+      function drawHist() {
+        var filtered = S.hist.filter(function (x) {
+          if (!histQuery) return true;
+          var q = histQuery.toLowerCase();
+          var typeName = (T[x.t] ? T[x.t].n : "").toLowerCase();
+          var vStr = JSON.stringify(x.v || {}).toLowerCase();
+          var iStr = JSON.stringify(x.items || []).toLowerCase();
+          return x.no.toLowerCase().indexOf(q) !== -1 || typeName.indexOf(q) !== -1 || vStr.indexOf(q) !== -1 || iStr.indexOf(q) !== -1;
+        });
+
+        var h = '<div class="flex flex-wrap items-center justify-between gap-2 mb-3">' +
+          '<h2 class="text-base font-bold">Riwayat Transaksi (' + S.hist.length + ')</h2>' +
+          '<input id="histSearch" type="search" value="' + esc(histQuery) + '" placeholder="Cari INV / nama / nomor..." class="w-full sm:w-56 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500">' +
+        '</div>';
+
+        if (!filtered.length) {
+          h += '<p class="text-sm text-slate-500 dark:text-slate-400 py-6 text-center">Tidak ada riwayat transaksi ditemukan.</p>';
+        } else {
+          h += '<div class="divide-y divide-slate-100 dark:divide-slate-800">';
+          filtered.slice(0, 80).forEach(function (x) {
+            var origIdx = S.hist.indexOf(x);
+            var subInfo = x.v && (x.v.nama || x.v.id) ? " · " + esc(x.v.nama || x.v.id) : "";
+            h += '<div class="py-3 flex items-center justify-between gap-3">' +
+              '<div class="min-w-0">' +
+                '<div class="text-sm font-semibold text-slate-800 dark:text-slate-100 truncate">' + esc(x.no) + ' · ' + esc((T[x.t] || T.lain).n) + subInfo + '</div>' +
+                '<div class="text-xs text-slate-500 dark:text-slate-400">' + new Date(x.ts).toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" }) + '</div>' +
+              '</div>' +
+              '<div class="text-right shrink-0 flex items-center gap-2">' +
+                '<span class="text-sm font-bold text-slate-900 dark:text-white">Rp ' + fmt(x.total) + '</span>' +
+                '<button type="button" data-r="' + origIdx + '" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 hover:bg-blue-100">Cetak Ulang</button>' +
+                '<button type="button" data-delh="' + origIdx + '" title="Hapus Riwayat" class="px-2 py-1.5 rounded-lg text-xs text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30">×</button>' +
+              '</div>' +
+            '</div>';
+          });
+          h += '</div>';
+        }
+        $("p-h").innerHTML = h;
+      }
+
+      $("p-h").addEventListener("input", function (e) {
+        if (e.target.id === "histSearch") {
+          histQuery = e.target.value;
+          drawHist();
+        }
+      });
+
+      $("p-h").addEventListener("click", function (e) {
+        var btn = e.target.closest("button");
+        if (!btn) return;
+        var i = btn.getAttribute("data-r");
+        if (i !== null) {
+          var tx = Object.assign({}, S.hist[+i], { re: true });
+          pv(tx);
+          out(tx);
+          return;
+        }
+        var delIdx = btn.getAttribute("data-delh");
+        if (delIdx !== null) {
+          if (btn.getAttribute("data-confirm") !== "1") {
+            btn.setAttribute("data-confirm", "1");
+            btn.textContent = "Hapus?";
+            btn.classList.add("bg-rose-600", "text-white");
+            setTimeout(function () {
+              if (btn.isConnected) {
+                btn.removeAttribute("data-confirm");
+                btn.textContent = "×";
+                btn.classList.remove("bg-rose-600", "text-white");
+              }
+            }, 3000);
+            return;
+          }
+          S.hist.splice(+delIdx, 1);
+          save();
+          drawHist();
+          bar("Riwayat transaksi dihapus.");
+        }
+      });
+
+      /* Tab 3: Laporan Keuangan (Zona Waktu Lokal) */
+      function localDateKey(ts, mode) {
+        var d = new Date(ts);
+        var y = d.getFullYear();
+        var m = String(d.getMonth() + 1).padStart(2, "0");
+        var day = String(d.getDate()).padStart(2, "0");
+        return mode === "d" ? (y + "-" + m + "-" + day) : (y + "-" + m);
+      }
+
+      function drawRep() {
+        var g = {}, ty = {}, grandTotal = 0;
+        S.hist.forEach(function (x) {
+          var k = localDateKey(x.ts, lm);
+          g[k] = g[k] || [0, 0];
+          g[k][0]++;
+          g[k][1] += x.total;
+          ty[x.t] = (ty[x.t] || 0) + x.total;
+          grandTotal += x.total;
+        });
+
+        var h = '<div class="flex items-center justify-between gap-2 mb-4">' +
+          '<div><h2 class="text-base font-bold">Laporan Penjualan</h2><p class="text-xs text-slate-500 dark:text-slate-400">Total Akumulasi: <strong>Rp ' + fmt(grandTotal) + '</strong> (' + S.hist.length + ' struk)</p></div>' +
+          '<select id="lm" class="rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 px-3 py-1.5 text-xs font-semibold">' +
+            '<option value="d"' + (lm === "d" ? " selected" : "") + '>Per Hari</option>' +
+            '<option value="m"' + (lm === "m" ? " selected" : "") + '>Per Bulan</option>' +
+          '</select>' +
+        '</div>';
+
+        if (!S.hist.length) {
+          h += '<p class="text-sm text-slate-500 dark:text-slate-400 py-6 text-center">Belum ada data transaksi tercatat.</p>';
+        } else {
+          h += '<div class="overflow-x-auto"><table class="w-full text-sm text-left border-collapse">' +
+            '<thead><tr class="border-b border-slate-200 dark:border-slate-800 text-xs text-slate-500 uppercase"><th class="py-2">Periode</th><th class="py-2 text-center">Struk</th><th class="py-2 text-right">Total Omzet</th></tr></thead>' +
+            '<tbody class="divide-y divide-slate-100 dark:divide-slate-800">';
+          Object.keys(g).sort().reverse().forEach(function (k) {
+            h += '<tr><td class="py-2.5 font-medium">' + k + '</td><td class="py-2.5 text-center">' + g[k][0] + '</td><td class="py-2.5 text-right font-semibold">Rp ' + fmt(g[k][1]) + '</td></tr>';
+          });
+          h += '</tbody></table></div>';
+
+          h += '<h3 class="text-sm font-bold mt-6 mb-2">Rincian per Jenis Layanan</h3>' +
+            '<div class="overflow-x-auto"><table class="w-full text-sm text-left border-collapse">' +
+            '<tbody class="divide-y divide-slate-100 dark:divide-slate-800">';
+          Object.keys(ty).forEach(function (k) {
+            h += '<tr><td class="py-2">' + esc((T[k] || T.lain).n) + '</td><td class="py-2 text-right font-semibold">Rp ' + fmt(ty[k]) + '</td></tr>';
+          });
+          h += '</tbody></table></div>';
+        }
+        $("p-l").innerHTML = h;
+      }
+
+      $("p-l").addEventListener("change", function (e) {
+        if (e.target.id === "lm") {
+          lm = e.target.value;
+          drawRep();
+        }
+      });
+
+      /* Generator File PWA (manifest.json, sw.js, icon-192.png, icon-512.png) agar bisa dibuat lewat HP saja */
+      function downloadTextFile(filename, content, mime) {
+        var blob = new Blob([content], { type: mime || "text/plain" });
+        var a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = filename;
+        a.click();
+        setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000);
+      }
+
+      function downloadAppIconPng(size) {
+        var c = document.createElement("canvas");
+        c.width = size;
+        c.height = size;
+        var ctx = c.getContext("2d");
+        var r = Math.round(size * 0.22);
+
+        /* Latar biru bulat sudut */
+        ctx.fillStyle = "#0b5fff";
+        ctx.beginPath();
+        ctx.moveTo(r, 0);
+        ctx.lineTo(size - r, 0);
+        ctx.quadraticCurveTo(size, 0, size, r);
+        ctx.lineTo(size, size - r);
+        ctx.quadraticCurveTo(size, size, size - r, size);
+        ctx.lineTo(r, size);
+        ctx.quadraticCurveTo(0, size, 0, size - r);
+        ctx.lineTo(0, r);
+        ctx.quadraticCurveTo(0, 0, r, 0);
+        ctx.closePath();
+        ctx.fill();
+
+        /* Ikon kertas struk putih di tengah */
+        var pw = Math.round(size * 0.52);
+        var ph = Math.round(size * 0.62);
+        var px = Math.round((size - pw) / 2);
+        var py = Math.round((size - ph) / 2);
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(px, py, pw, ph);
+
+        /* Garis-garis teks di atas kertas struk */
+        ctx.fillStyle = "#0b5fff";
+        var lh = Math.max(4, Math.round(size * 0.045));
+        ctx.fillRect(px + pw * 0.16, py + ph * 0.22, pw * 0.68, lh);
+        ctx.fillRect(px + pw * 0.16, py + ph * 0.44, pw * 0.68, lh);
+        ctx.fillRect(px + pw * 0.16, py + ph * 0.66, pw * 0.44, lh);
+
+        c.toBlob(function (blob) {
+          if (!blob) return;
+          var a = document.createElement("a");
+          a.href = URL.createObjectURL(blob);
+          a.download = "icon-" + size + ".png";
+          a.click();
+          setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000);
+        }, "image/png");
+      }
+
+      /* Tab 4: Pengaturan Toko, Gemini API Key, PWA Share Target, Produk & Backup */
+      function drawSet() {
+        var h = '<div class="space-y-6">';
+
+        /* 1. Pengaturan Gemini API Key (Untuk Scan Foto Struk) */
+        h += '<div class="p-3.5 rounded-2xl bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800/70 space-y-2.5">' +
+          '<div class="flex items-center justify-between gap-2">' +
+            '<h2 class="text-sm font-bold text-blue-900 dark:text-blue-200 flex items-center gap-1.5">✨ Google Gemini API Key (Baca Foto Struk AI)</h2>' +
+            '<a href="https://aistudio.google.com/api-keys" target="_blank" rel="noopener" class="text-xs font-semibold text-blue-600 dark:text-blue-400 underline">Ambil Key Gratis ↗</a>' +
+          '</div>' +
+          '<p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">Masukkan API Key dari <strong>Google AI Studio</strong> (diawali <code>AQ....</code> atau <code>AIza...</code>) agar tombol <strong>Kamera / Galeri / Bagikan</strong> dapat membaca struk belanja dan tagihan PPOB dengan sangat akurat.</p>' +
+          '<div class="flex gap-2">' +
+            '<input id="geminiKeyInput" data-s="geminiKey" type="password" value="' + esc(S.geminiKey || "") + '" placeholder="Tempel Gemini API Key di sini (AQ....)" class="flex-1 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 px-3 py-2 text-sm font-mono">' +
+            '<button id="toggleKeyVis" type="button" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold">Lihat</button>' +
+            '<button id="testGeminiBtn" type="button" class="px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold">Tes Key</button>' +
+          '</div>' +
+          '<p id="geminiTestMsg" class="text-xs text-slate-600 dark:text-slate-300"></p>' +
+        '</div>';
+
+        /* 2. Pembuat File PWA (Agar Aplikasi Muncul di Menu Bagikan Android) */
+        h += '<div class="p-3.5 rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/70 space-y-2.5">' +
+          '<h2 class="text-sm font-bold text-emerald-900 dark:text-emerald-200">📲 Jadikan Aplikasi HP (Menu Bagikan Langsung Cetak)</h2>' +
+          '<p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">Supaya <strong>Kasir Struk</strong> bisa dipasang di layar utama HP dan muncul saat Anda menekan <strong>Bagikan (Share) Gambar</strong> dari aplikasi lain, cukup unduh 2 file ini (tanpa perlu file gambar) lalu unggah sejajar dengan <code>index.html</code>:</p>' +
+          '<div class="grid grid-cols-2 gap-2">' +
+            '<button id="dlManifest" type="button" class="px-2.5 py-2 rounded-xl bg-white dark:bg-slate-900 border border-emerald-300 dark:border-emerald-700 text-xs font-semibold text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100">1. manifest.json</button>' +
+            '<button id="dlSw" type="button" class="px-2.5 py-2 rounded-xl bg-white dark:bg-slate-900 border border-emerald-300 dark:border-emerald-700 text-xs font-semibold text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100">2. sw.js</button>' +
+          '</div>' +
+          '<p class="text-[11px] text-slate-500 dark:text-slate-400">Setelah terunggah di Vercel, buka situs di Chrome HP → tekan titik tiga kanan atas → <strong>Tambahkan ke layar utama → Instal aplikasi</strong>.</p>' +
+        '</div>';
+
+        /* 3. Identitas Toko & Kertas */
+        h += '<div><h2 class="text-base font-bold mb-3">Identitas Toko &amp; Printer</h2>' +
+          '<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">' +
+            '<div><label class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Nama Toko / Loket</label>' +
+            '<input data-s="shop" value="' + esc(S.shop) + '" class="w-full rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 px-3 py-2 text-sm"></div>' +
+            '<div><label class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Lebar Kertas Thermal</label>' +
+            '<select data-s="width" class="w-full rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 px-3 py-2 text-sm">' +
+              '<option value="32"' + (+S.width !== 48 ? " selected" : "") + '>58mm (32 karakter)</option>' +
+              '<option value="48"' + (+S.width === 48 ? " selected" : "") + '>80mm (48 karakter)</option>' +
+            '</select></div>' +
+            '<div class="sm:col-span-2"><label class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Alamat &amp; Nomor Telepon</label>' +
+            '<input data-s="addr" value="' + esc(S.addr) + '" class="w-full rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 px-3 py-2 text-sm"></div>' +
+            '<div class="sm:col-span-2"><label class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Catatan Kaki Struk</label>' +
+            '<input data-s="foot" value="' + esc(S.foot) + '" class="w-full rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 px-3 py-2 text-sm"></div>' +
+            '<div class="sm:col-span-2"><label class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Tautan QR Code Struk (Kosongkan untuk menyembunyikan QR)</label>' +
+            '<input data-s="qrUrl" value="' + esc(S.qrUrl) + '" placeholder="https://..." class="w-full rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 px-3 py-2 text-sm"></div>' +
+          '</div></div>';
+
+        /* 4. Biaya admin default per layanan */
+        h += '<div class="pt-4 border-t border-slate-100 dark:border-slate-800">' +
+          '<h2 class="text-base font-bold mb-1">Biaya Admin per Layanan (Rp)</h2>' +
+          '<p class="text-xs text-slate-500 dark:text-slate-400 mb-3">Kolom kiri: admin layanan (dari aplikasi atau penyedia). Kolom kanan: admin outlet milikmu. Otomatis terisi di Kasir.</p>' +
+          '<div class="divide-y divide-slate-100 dark:divide-slate-800">';
+        Object.keys(T).forEach(function (k) {
+          if (k !== "belanja") {
+            h += '<div class="py-2.5 flex items-center justify-between gap-2">' +
+              '<span class="text-sm font-medium text-slate-700 dark:text-slate-200">' + T[k].n + '</span>' +
+              '<div class="flex items-center gap-2">' +
+                '<input type="number" min="0" inputmode="numeric" aria-label="Admin layanan ' + T[k].n + '" placeholder="Layanan" data-l="' + k + '" value="' + (+(S.adminL || {})[k] || 0) + '" class="w-24 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 px-2.5 py-1.5 text-sm text-right">' +
+                '<input type="number" min="0" inputmode="numeric" aria-label="Admin outlet ' + T[k].n + '" placeholder="Outlet" data-a="' + k + '" value="' + (+S.admin[k] || 0) + '" class="w-24 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 px-2.5 py-1.5 text-sm text-right">' +
+              '</div>' +
+            '</div>';
+          }
+        });
+        h += '</div></div>';
+
+        /* 5. Daftar Produk Cepat */
+        h += '<div class="pt-4 border-t border-slate-100 dark:border-slate-800">' +
+          '<h2 class="text-base font-bold mb-2">Daftar Produk Cepat (Belanja)</h2>';
+        if (S.prod.length) {
+          h += '<div class="divide-y divide-slate-100 dark:divide-slate-800 mb-3">';
+          S.prod.forEach(function (p, i) {
+            h += '<div class="py-2 flex items-center justify-between text-sm">' +
+              '<span>' + esc(p.n) + '</span>' +
+              '<span class="flex items-center gap-2 font-semibold">Rp ' + fmt(p.p) +
+                '<button type="button" data-x="' + i + '" aria-label="Hapus" class="px-2 py-0.5 rounded-lg text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30">×</button>' +
+              '</span>' +
+            '</div>';
+          });
+          h += '</div>';
+        }
+        h += '<div class="grid grid-cols-[1fr_110px_auto] gap-2">' +
+          '<input id="pn" placeholder="Nama produk" class="rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 px-3 py-2 text-sm">' +
+          '<input id="pp" type="number" min="0" inputmode="numeric" placeholder="Harga" class="rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 px-3 py-2 text-sm">' +
+          '<button id="pa" type="button" class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold">Tambah</button>' +
+        '</div></div>';
+
+        /* 6. Cadangan & Pulihkan Data */
+        h += '<div class="pt-4 border-t border-slate-100 dark:border-slate-800">' +
+          '<h2 class="text-base font-bold mb-1">Cadangkan &amp; Pulihkan Data</h2>' +
+          '<p class="text-xs text-slate-500 dark:text-slate-400 mb-3">Data tersimpan di penyimpanan peramban HP ini. Ekspor berkala agar riwayat aman.</p>' +
+          '<div class="flex flex-wrap gap-2">' +
+            '<button id="exportJson" type="button" class="px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-800">Ekspor Cadangan (JSON)</button>' +
+            '<button id="importJsonBtn" type="button" class="px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-800">Impor Cadangan</button>' +
+            '<input id="importJsonFile" type="file" accept=".json,application/json" hidden>' +
+          '</div>' +
+        '</div>';
+
+        h += '</div>';
+        $("p-a").innerHTML = h;
+        $("pl").innerHTML = S.prod.map(function (p) {
+          return '<option value="' + esc(p.n) + '">';
+        }).join("");
+      }
+
+      $("p-a").addEventListener("input", function (e) {
+        var s = e.target.getAttribute("data-s");
+        var a = e.target.getAttribute("data-a");
+        var l = e.target.getAttribute("data-l");
+        if (l) {
+          S.adminL = S.adminL || {};
+          S.adminL[l] = +e.target.value || 0;
+          save();
+          live();
+          return;
+        }
+        if (s) {
+          S[s] = s === "width" ? +e.target.value : e.target.value;
+          updateHeader();
+        }
+        if (a) S.admin[a] = +e.target.value || 0;
+        save();
+        live();
+      });
+
+      $("p-a").addEventListener("click", async function (e) {
+        var btn = e.target.closest("button");
+        if (!btn) return;
+        if (btn.id === "dlManifest") {
+          var manifestObj = {
+            name: S.shop || "Kasir Struk",
+            short_name: "Kasir Struk",
+            start_url: "./",
+            scope: "./",
+            display: "standalone",
+            background_color: "#0f172a",
+            theme_color: "#0b5fff",
+            icons: [
+              {
+                src: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%230b5fff'/%3E%3Crect x='128' y='96' width='256' height='320' rx='20' fill='%23ffffff'/%3E%3Crect x='172' y='164' width='168' height='24' rx='12' fill='%230b5fff'/%3E%3Crect x='172' y='232' width='168' height='24' rx='12' fill='%230b5fff'/%3E%3Crect x='172' y='300' width='112' height='24' rx='12' fill='%230b5fff'/%3E%3C/svg%3E",
+                sizes: "192x192 512x512",
+                type: "image/svg+xml",
+                purpose: "any"
+              }
+            ],
+            share_target: {
+              action: "./?share-target=1",
+              method: "POST",
+              enctype: "multipart/form-data",
+              params: {
+                files: [
+                  { name: "image", accept: ["image/*"] }
+                ]
+              }
+            }
+          };
+          downloadTextFile("manifest.json", JSON.stringify(manifestObj, null, 2), "application/manifest+json");
+          bar("File manifest.json berhasil diunduh.");
+          return;
+        }
+        if (btn.id === "dlSw") {
+          var swCode = [
+            "self.addEventListener('install', function(e) { self.skipWaiting(); });",
+            "self.addEventListener('activate', function(e) { e.waitUntil(self.clients.claim()); });",
+            "self.addEventListener('fetch', function(event) {",
+            "  var url = new URL(event.request.url);",
+            "  if (event.request.method === 'POST' && url.searchParams.has('share-target')) {",
+            "    event.respondWith((async function() {",
+            "      var formData = await event.request.formData();",
+            "      var file = formData.get('image');",
+            "      if (file) {",
+            "        var cache = await caches.open('kasir-share-cache');",
+            "        await cache.put('/shared-receipt-image', new Response(file, {",
+            "          headers: { 'Content-Type': file.type || 'image/jpeg' }",
+            "        }));",
+            "      }",
+            "      return Response.redirect('./?shared=1', 303);",
+            "    })());",
+            "  }",
+            "});"
+          ].join("\n");
+          downloadTextFile("sw.js", swCode, "application/javascript");
+          bar("File sw.js berhasil diunduh.");
+          return;
+        }
+        if (btn.id === "dlIcon192") {
+          downloadAppIconPng(192);
+          bar("File icon-192.png berhasil diunduh.");
+          return;
+        }
+        if (btn.id === "dlIcon512") {
+          downloadAppIconPng(512);
+          bar("File icon-512.png berhasil diunduh.");
+          return;
+        }
+        if (btn.id === "toggleKeyVis") {
+          var inp = $("geminiKeyInput");
+          if (inp) {
+            inp.type = inp.type === "password" ? "text" : "password";
+            btn.textContent = inp.type === "password" ? "Lihat" : "Sembunyi";
+          }
+          return;
+        }
+        if (btn.id === "testGeminiBtn") {
+          var key = (S.geminiKey || "").trim();
+          var msgEl = $("geminiTestMsg");
+          if (!key) {
+            msgEl.textContent = "⚠️ Tempelkan dulu API Key Anda di kotak di atas, lalu tekan Tes Key.";
+            return;
+          }
+          msgEl.textContent = "Menguji koneksi ke Gemini API...";
+          try {
+            var testPayload = { contents: [{ parts: [{ text: "Balas dengan satu kata: OK" }] }] };
+            try {
+              await fetchGeminiWithRetry("gemini-3-flash-preview", key, testPayload);
+            } catch (e1) {
+              await fetchGeminiWithRetry("gemini-2.5-flash", key, testPayload);
+            }
+            msgEl.textContent = "✅ API Key valid! Siap digunakan untuk memindai foto struk.";
+          } catch (err) {
+            msgEl.textContent = "❌ Gagal: " + err.message;
+          }
+          return;
+        }
+        var x = btn.getAttribute("data-x");
+        if (x !== null) {
+          S.prod.splice(+x, 1);
+          save();
+          drawSet();
+          return;
+        }
+        if (btn.id === "pa") {
+          var n = $("pn").value.trim();
+          if (n) {
+            S.prod.push({ n: n, p: +$("pp").value || 0 });
+            save();
+            drawSet();
+          }
+          return;
+        }
+        if (btn.id === "exportJson") {
+          var blob = new Blob([JSON.stringify(S, null, 2)], { type: "application/json" });
+          var a = document.createElement("a");
+          a.href = URL.createObjectURL(blob);
+          a.download = "backup-kasir-struk-" + new Date().toISOString().slice(0, 10) + ".json";
+          a.click();
+          bar("File cadangan berhasil diunduh.");
+          return;
+        }
+        if (btn.id === "importJsonBtn") {
+          $("importJsonFile").click();
+        }
+      });
+
+      $("p-a").addEventListener("change", function (e) {
+        if (e.target.id === "importJsonFile") {
+          var f = e.target.files[0];
+          e.target.value = "";
+          if (!f) return;
+          var r = new FileReader();
+          r.onload = function (ev) {
+            try {
+              var parsed = JSON.parse(ev.target.result);
+              if (parsed && typeof parsed === "object") {
+                Object.assign(S, parsed);
+                save();
+                applyTheme();
+                updateHeader();
+                drawSet();
+                drawForm();
+                bar("Data cadangan berhasil dipulihkan.");
+              }
+            } catch (err) {
+              bar("File cadangan tidak valid.");
+            }
+          };
+          r.readAsText(f);
+        }
+      });
+
+      /* Navigasi Tab Utama */
+      $("tabs").addEventListener("click", function (e) {
+        var btn = e.target.closest("button");
+        if (!btn) return;
+        var t = btn.getAttribute("data-t");
+        if (!t) return;
+
+        [].forEach.call($("tabs").children, function (b) {
+          var active = b.getAttribute("data-t") === t;
+          b.setAttribute("aria-pressed", active);
+          b.className = active
+            ? "flex-1 py-2 px-3 rounded-xl text-sm font-semibold transition whitespace-nowrap bg-white dark:bg-slate-800 text-blue-600 dark:text-blue-400 shadow-sm"
+            : "flex-1 py-2 px-3 rounded-xl text-sm font-medium transition whitespace-nowrap text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white";
+        });
+
+        ["k", "h", "l", "a"].forEach(function (k) {
+          $("p-" + k).hidden = k !== t;
+        });
+
+        if (t === "h") drawHist();
+        if (t === "l") drawRep();
+        if (t === "a") drawSet();
+        if (t === "k") live();
+      });
+
+      /* Inisialisasi Awal */
+      drawSet();
+      drawForm();
+      checkIncomingSharedImage();
+    })();
+  </script>
+</body>
+</html>
