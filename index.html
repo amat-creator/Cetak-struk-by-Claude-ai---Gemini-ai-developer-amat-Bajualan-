@@ -147,7 +147,7 @@
           <div id="btHelpBox" hidden class="mt-3 pt-3 border-t border-slate-100 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-300 space-y-1.5">
             <p class="font-semibold text-slate-800 dark:text-slate-100">Tips jika printer Bluetooth tidak muncul / gagal terhubung:</p>
             <ul class="list-disc pl-4 space-y-1">
-              <li><strong>Wajib HTTPS &amp; Chrome:</strong> Buka aplikasi melalui alamat <code>https://...</code> (misalnya link Vercel) menggunakan <strong>Google Chrome</strong> di Android/Laptop.</li>
+              <li><strong>Wajib HTTPS &amp; Chrome:</strong> Buka aplikasi melalui alamat <code>https://...</code> menggunakan <strong>Google Chrome</strong> di Android/Laptop.</li>
               <li><strong>Nyalakan GPS / Lokasi HP:</strong> Di Android, izin pencarian Bluetooth membutuhkan fitur <strong>Lokasi (GPS)</strong> dalam keadaan aktif.</li>
               <li><strong>Jangan dipasangkan lewat Pengaturan HP dulu:</strong> Biarkan printer menyala dan belum terhubung ke perangkat lain, lalu langsung tekan <strong>Hubungkan Printer</strong> di aplikasi ini.</li>
               <li><strong>Printer Bluetooth Klasik (Non-BLE):</strong> Beberapa printer lama hanya mendukung Bluetooth Classic (SPP). Jika tetap tidak terdeteksi, tekan <strong>Simpan &amp; Cetak</strong> lalu pilih aplikasi cetak seperti <em>RawBT</em>, atau gunakan tombol <strong>Gambar PNG</strong>.</li>
@@ -676,7 +676,7 @@
         var n = m.length, k = 3, z = 2, t = (n + 2 * z) * k, p = "";
         m.forEach(function (row, r) {
           row.forEach(function (v, c) {
-            if (v) p += "M" + ((c + z) * k) + " " + ((r + z) * k) + "h" + k + "v" + k + "h-" + k + "z";
+            if (v) p += "M" + ((c + z) * k) + " " + ((r + z) * k) + "h" + k + "v"+ k + "h-" + k + "z";
           });
         });
         return '<svg width="' + t + '" height="' + t + '" viewBox="0 0 ' + t + ' ' + t + '" shape-rendering="crispEdges" style="display:block;margin:4px auto" role="img" aria-label="QR Code"><rect width="' + t + '" height="' + t + '" fill="#fff"/><path d="' + p + '" fill="#000"/></svg>';
@@ -741,7 +741,7 @@
 
       function checkBluetoothSupport() {
         if (!window.isSecureContext) {
-          return "Web Bluetooth wajib dijalankan lewat HTTPS (seperti Vercel) atau localhost, tidak bisa dari file lokal.";
+          return "Web Bluetooth wajib dijalankan lewat HTTPS atau localhost, tidak bisa dari file lokal.";
         }
         if (!navigator.bluetooth) {
           return "Browser ini tidak mendukung Web Bluetooth. Gunakan Google Chrome di Android atau Laptop.";
@@ -1045,7 +1045,6 @@
         }
       });
 
-      /* Perkecil gambar sebelum dikirim ke Gemini API agar hemat kuota & cepat di HP */
       function resizeImageToBase64(file, maxDim) {
         return new Promise(function (resolve, reject) {
           var reader = new FileReader();
@@ -1101,10 +1100,8 @@
         }
       }
 
-      async function scanWithGemini(file, apiKey, autoDetect) {
-        var imgObj = await resizeImageToBase64(file, 1280);
+      function buildGeminiPrompt(autoDetect) {
         var t = T[cur];
-
         var schemaDesc;
         if (autoDetect) {
           schemaDesc = '{"detectedType":"belanja|pln|token|pdam|bpjs|net|pulsa|lain",' +
@@ -1119,19 +1116,22 @@
             .concat(['"amt":nominal_tagihan_pokok_angka', '"adl":biaya_admin_tertera_angka']).join(",") + '}';
         }
 
-        var promptText = "Baca foto struk belanja atau bukti tagihan/pembayaran PPOB ini dengan teliti. " +
+        return "Baca struk belanja atau bukti tagihan/pembayaran PPOB ini dengan teliti. " +
           "Jawab HANYA dengan JSON valid sesuai format: " + schemaDesc + ". " +
           "Aturan penting: " +
           (autoDetect ? "0. Tentukan 'detectedType' paling sesuai: 'token' (jika ada nomor token/stroom listrik 20 digit), 'pln' (tagihan listrik pascabayar), 'pdam' (air), 'bpjs' (kesehatan), 'net' (internet/wifi/indihome/telkom), 'pulsa' (pulsa/paket data), 'belanja' (daftar barang belanjaan), atau 'lain' (transfer/tagihan umum). " : "") +
-          "1. Kosongkan string (\"\") atau 0 jika nilai tidak terlihat di foto. Jangan menebak angka. " +
+          "1. Kosongkan string (\"\") atau 0 jika nilai tidak terlihat. Jangan menebak angka. " +
           "2. Untuk 'amt', isi HANYA nominal tagihan pokok (misal RP TAG PLN, Nominal Token, Tagihan), TANPA biaya admin dan TANPA total bayar. " +
-          "3. Untuk 'adl', isi dengan biaya admin bank/aplikasi yang tertera di foto (misal Admin Bank, Biaya Admin). " +
+          "3. Untuk 'adl', isi dengan biaya admin bank/aplikasi yang tertera (misal Admin Bank, Biaya Admin). " +
           "4. Untuk 'per', isi periode tagihan (misal BL/TH). Untuk 'id', isi nomor pelanggan/IDPEL/No Meter/No HP. Untuk 'token', isi 20 digit nomor token PLN.";
+      }
 
+      async function scanWithGemini(file, apiKey, autoDetect) {
+        var imgObj = await resizeImageToBase64(file, 1280);
         var payload = {
           contents: [{
             parts: [
-              { text: promptText },
+              { text: buildGeminiPrompt(autoDetect) },
               { inline_data: { mime_type: imgObj.mimeType, data: imgObj.data } }
             ]
           }],
@@ -1151,6 +1151,26 @@
         var rawText = (json && json.candidates && json.candidates[0] && json.candidates[0].content && json.candidates[0].content.parts[0].text) || "{}";
         rawText = rawText.replace(/^```json\s*/i, "").replace(/```\s*$/i, "").trim();
         return JSON.parse(rawText);
+      }
+
+      function applyExtractedResult(r, autoDetect) {
+        if (autoDetect && r.detectedType && T[r.detectedType]) {
+          cur = r.detectedType;
+          $("type").value = cur;
+        }
+        vals = {};
+        if (cur === "belanja" && r.items && r.items.length) {
+          items = r.items.map(function (x) {
+            return { n: String(x.n || ""), q: +x.q || 1, p: +x.p || 0 };
+          });
+        } else {
+          Object.keys(r).forEach(function (k) {
+            if (k !== "items" && k !== "detectedType" && r[k] != null && r[k] !== "" && r[k] !== 0) {
+              vals[k] = String(r[k]);
+            }
+          });
+        }
+        drawForm();
       }
 
       function parseReceiptText(text, type) {
@@ -1218,6 +1238,46 @@
         return out;
       }
 
+      async function processReceiptText(rawText, autoDetect) {
+        var statusEl = $("ocrStatus");
+        statusEl.classList.remove("hidden");
+        var key = (S.geminiKey || "").trim();
+
+        if (key) {
+          statusEl.textContent = "Menganalisis teks bukti transaksi dengan AI Gemini...";
+          try {
+            var payload = {
+              contents: [{
+                parts: [{ text: buildGeminiPrompt(autoDetect) + "\n\nTeks bukti transaksi:\n" + rawText }]
+              }],
+              generationConfig: { temperature: 0.1, responseMimeType: "application/json" }
+            };
+            var json;
+            try {
+              json = await fetchGeminiWithRetry("gemini-3-flash-preview", key, payload);
+            } catch (e1) {
+              json = await fetchGeminiWithRetry("gemini-2.5-flash", key, payload);
+            }
+            var outJson = JSON.parse(((json && json.candidates && json.candidates[0] && json.candidates[0].content && json.candidates[0].content.parts[0].text) || "{}").replace(/^```json\s*/i, "").replace(/```\s*$/i, "").trim());
+            applyExtractedResult(outJson, autoDetect);
+            statusEl.textContent = "Selesai dibaca (" + T[cur].n + ")! Periksa kembali sebelum mencetak.";
+            return;
+          } catch (err) {}
+        }
+
+        if (autoDetect) {
+          if (/(\d{4}[\s-]+\d{4}[\s-]+\d{4}[\s-]+\d{4}[\s-]+\d{4})/.test(rawText) || /stroom|token/i.test(rawText)) cur = "token";
+          else if (/idpel|pln|tagihan listrik/i.test(rawText)) cur = "pln";
+          else if (/pdam|air/i.test(rawText)) cur = "pdam";
+          else if (/bpjs/i.test(rawText)) cur = "bpjs";
+          else if (/\b08\d{8,12}\b/.test(rawText)) cur = "pulsa";
+          $("type").value = cur;
+        }
+        var parsed = parseReceiptText(rawText, cur);
+        applyExtractedResult(parsed, false);
+        statusEl.textContent = "Teks dibagikan berhasil diproses (" + T[cur].n + "). Periksa kembali isian.";
+      }
+
       async function processReceiptImage(file, autoDetect) {
         var statusEl = $("ocrStatus");
         statusEl.classList.remove("hidden");
@@ -1229,23 +1289,7 @@
           bar("AI Gemini sedang menganalisis foto...");
           try {
             var r = await scanWithGemini(file, key, autoDetect);
-            if (autoDetect && r.detectedType && T[r.detectedType]) {
-              cur = r.detectedType;
-              $("type").value = cur;
-            }
-            vals = {};
-            if (cur === "belanja" && r.items && r.items.length) {
-              items = r.items.map(function (x) {
-                return { n: String(x.n || ""), q: +x.q || 1, p: +x.p || 0 };
-              });
-            } else {
-              Object.keys(r).forEach(function (k) {
-                if (k !== "items" && k !== "detectedType" && r[k] != null && r[k] !== "" && r[k] !== 0) {
-                  vals[k] = String(r[k]);
-                }
-              });
-            }
-            drawForm();
+            applyExtractedResult(r, autoDetect);
             statusEl.textContent = "Selesai dibaca (" + T[cur].n + ")! Periksa kembali semua kolom angka sebelum mencetak.";
             bar("Selesai dibaca oleh Gemini AI. Periksa isian lalu tekan Simpan & Cetak Struk.");
             return;
@@ -1271,17 +1315,7 @@
             $("type").value = cur;
           }
           var parsed = parseReceiptText(rawText, cur);
-          vals = {};
-          if (cur === "belanja" && parsed.items && parsed.items.length) {
-            items = parsed.items;
-          } else {
-            Object.keys(parsed).forEach(function (k) {
-              if (k !== "items" && parsed[k] !== undefined && parsed[k] !== "") {
-                vals[k] = String(parsed[k]);
-              }
-            });
-          }
-          drawForm();
+          applyExtractedResult(parsed, false);
           statusEl.textContent = "OCR lokal selesai (" + T[cur].n + "). Periksa semua kolom sebelum mencetak.";
           bar("Selesai membaca foto. Periksa kembali isian sebelum mencetak.");
         } catch (e) {
@@ -1291,20 +1325,30 @@
       }
 
       /* Cek apakah aplikasi baru saja dibuka dari Menu Bagikan (Web Share Target) */
-      async function checkIncomingSharedImage() {
+      async function checkIncomingShare() {
         var params = new URLSearchParams(window.location.search);
         if (!params.has("shared")) return;
         try {
           window.history.replaceState({}, document.title, window.location.pathname);
           if ("caches" in window) {
             var cache = await caches.open("kasir-share-cache");
-            var resp = await cache.match("/shared-receipt-image");
-            if (resp) {
-              var blob = await resp.blob();
+            var imgResp = await cache.match("/shared-receipt-image");
+            if (imgResp) {
+              var blob = await imgResp.blob();
               await cache.delete("/shared-receipt-image");
               if (blob && blob.size > 0) {
                 bar("Gambar diterima dari menu Bagikan! Memproses struk...");
                 processReceiptImage(blob, true);
+                return;
+              }
+            }
+            var txtResp = await cache.match("/shared-receipt-text");
+            if (txtResp) {
+              var txt = await txtResp.text();
+              await cache.delete("/shared-receipt-text");
+              if (txt) {
+                bar("Teks bukti transaksi diterima dari menu Bagikan!");
+                processReceiptText(txt, true);
               }
             }
           }
@@ -1447,7 +1491,6 @@
         }
       });
 
-      /* Generator File PWA (manifest.json, sw.js, icon-192.png, icon-512.png) agar bisa dibuat lewat HP saja */
       function downloadTextFile(filename, content, mime) {
         var blob = new Blob([content], { type: mime || "text/plain" });
         var a = document.createElement("a");
@@ -1455,53 +1498,6 @@
         a.download = filename;
         a.click();
         setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000);
-      }
-
-      function downloadAppIconPng(size) {
-        var c = document.createElement("canvas");
-        c.width = size;
-        c.height = size;
-        var ctx = c.getContext("2d");
-        var r = Math.round(size * 0.22);
-
-        /* Latar biru bulat sudut */
-        ctx.fillStyle = "#0b5fff";
-        ctx.beginPath();
-        ctx.moveTo(r, 0);
-        ctx.lineTo(size - r, 0);
-        ctx.quadraticCurveTo(size, 0, size, r);
-        ctx.lineTo(size, size - r);
-        ctx.quadraticCurveTo(size, size, size - r, size);
-        ctx.lineTo(r, size);
-        ctx.quadraticCurveTo(0, size, 0, size - r);
-        ctx.lineTo(0, r);
-        ctx.quadraticCurveTo(0, 0, r, 0);
-        ctx.closePath();
-        ctx.fill();
-
-        /* Ikon kertas struk putih di tengah */
-        var pw = Math.round(size * 0.52);
-        var ph = Math.round(size * 0.62);
-        var px = Math.round((size - pw) / 2);
-        var py = Math.round((size - ph) / 2);
-        ctx.fillStyle = "#ffffff";
-        ctx.fillRect(px, py, pw, ph);
-
-        /* Garis-garis teks di atas kertas struk */
-        ctx.fillStyle = "#0b5fff";
-        var lh = Math.max(4, Math.round(size * 0.045));
-        ctx.fillRect(px + pw * 0.16, py + ph * 0.22, pw * 0.68, lh);
-        ctx.fillRect(px + pw * 0.16, py + ph * 0.44, pw * 0.68, lh);
-        ctx.fillRect(px + pw * 0.16, py + ph * 0.66, pw * 0.44, lh);
-
-        c.toBlob(function (blob) {
-          if (!blob) return;
-          var a = document.createElement("a");
-          a.href = URL.createObjectURL(blob);
-          a.download = "icon-" + size + ".png";
-          a.click();
-          setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000);
-        }, "image/png");
       }
 
       /* Tab 4: Pengaturan Toko, Gemini API Key, PWA Share Target, Produk & Backup */
@@ -1526,12 +1522,12 @@
         /* 2. Pembuat File PWA (Agar Aplikasi Muncul di Menu Bagikan Android) */
         h += '<div class="p-3.5 rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/70 space-y-2.5">' +
           '<h2 class="text-sm font-bold text-emerald-900 dark:text-emerald-200">📲 Jadikan Aplikasi HP (Menu Bagikan Langsung Cetak)</h2>' +
-          '<p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">Supaya <strong>Kasir Struk</strong> bisa dipasang di layar utama HP dan muncul saat Anda menekan <strong>Bagikan (Share) Gambar</strong> dari aplikasi lain, cukup unduh 2 file ini (tanpa perlu file gambar) lalu unggah sejajar dengan <code>index.html</code>:</p>' +
+          '<p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">Supaya <strong>Kasir Struk</strong> muncul saat Anda menekan <strong>Bagikan (Share) Gambar / Teks</strong> dari aplikasi lain, pastikan 2 file pendamping ini terpasang sejajar dengan <code>index.html</code>:</p>' +
           '<div class="grid grid-cols-2 gap-2">' +
             '<button id="dlManifest" type="button" class="px-2.5 py-2 rounded-xl bg-white dark:bg-slate-900 border border-emerald-300 dark:border-emerald-700 text-xs font-semibold text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100">1. manifest.json</button>' +
             '<button id="dlSw" type="button" class="px-2.5 py-2 rounded-xl bg-white dark:bg-slate-900 border border-emerald-300 dark:border-emerald-700 text-xs font-semibold text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100">2. sw.js</button>' +
           '</div>' +
-          '<p class="text-[11px] text-slate-500 dark:text-slate-400">Setelah terunggah di Vercel, buka situs di Chrome HP → tekan titik tiga kanan atas → <strong>Tambahkan ke layar utama → Instal aplikasi</strong>.</p>' +
+          '<p class="text-[11px] text-slate-500 dark:text-slate-400">Tips: Saat menekan <strong>Bagikan</strong> di Galeri/HP, geser daftar aplikasi ke samping atau ketuk <strong>Lainnya (More)</strong> untuk menemukan ikon <strong>Kasir Struk</strong>.</p>' +
         '</div>';
 
         /* 3. Identitas Toko & Kertas */
@@ -1634,6 +1630,7 @@
         if (!btn) return;
         if (btn.id === "dlManifest") {
           var manifestObj = {
+            id: "./",
             name: S.shop || "Kasir Struk",
             short_name: "Kasir Struk",
             start_url: "./",
@@ -1654,8 +1651,11 @@
               method: "POST",
               enctype: "multipart/form-data",
               params: {
+                title: "title",
+                text: "text",
+                url: "url",
                 files: [
-                  { name: "image", accept: ["image/*"] }
+                  { name: "image", accept: ["image/*", "image/jpeg", "image/png", "image/webp"] }
                 ]
               }
             }
@@ -1666,37 +1666,33 @@
         }
         if (btn.id === "dlSw") {
           var swCode = [
-            "self.addEventListener('install', function(e) { self.skipWaiting(); });",
+            "const SHARE_CACHE = 'kasir-share-cache';",
+            "self.addEventListener('install', function() { self.skipWaiting(); });",
             "self.addEventListener('activate', function(e) { e.waitUntil(self.clients.claim()); });",
             "self.addEventListener('fetch', function(event) {",
             "  var url = new URL(event.request.url);",
             "  if (event.request.method === 'POST' && url.searchParams.has('share-target')) {",
             "    event.respondWith((async function() {",
-            "      var formData = await event.request.formData();",
-            "      var file = formData.get('image');",
-            "      if (file) {",
-            "        var cache = await caches.open('kasir-share-cache');",
-            "        await cache.put('/shared-receipt-image', new Response(file, {",
-            "          headers: { 'Content-Type': file.type || 'image/jpeg' }",
-            "        }));",
-            "      }",
-            "      return Response.redirect('./?shared=1', 303);",
+            "      try {",
+            "        var formData = await event.request.formData();",
+            "        var cache = await caches.open(SHARE_CACHE);",
+            "        var file = formData.get('image');",
+            "        var sharedText = [formData.get('title'), formData.get('text'), formData.get('url')].filter(Boolean).join('\\n').trim();",
+            "        if (file && file.size > 0) {",
+            "          await cache.put('/shared-receipt-image', new Response(file, { headers: { 'Content-Type': file.type || 'image/jpeg' } }));",
+            "        } else if (sharedText) {",
+            "          await cache.put('/shared-receipt-text', new Response(sharedText, { headers: { 'Content-Type': 'text/plain; charset=utf-8' } }));",
+            "        }",
+            "      } catch (err) {}",
+            "      return Response.redirect(new URL('./?shared=1', self.location.href).href, 303);",
             "    })());",
+            "    return;",
             "  }",
+            "  if (event.request.method === 'GET') { event.respondWith(fetch(event.request)); }",
             "});"
           ].join("\n");
           downloadTextFile("sw.js", swCode, "application/javascript");
           bar("File sw.js berhasil diunduh.");
-          return;
-        }
-        if (btn.id === "dlIcon192") {
-          downloadAppIconPng(192);
-          bar("File icon-192.png berhasil diunduh.");
-          return;
-        }
-        if (btn.id === "dlIcon512") {
-          downloadAppIconPng(512);
-          bar("File icon-512.png berhasil diunduh.");
           return;
         }
         if (btn.id === "toggleKeyVis") {
@@ -1812,7 +1808,7 @@
       /* Inisialisasi Awal */
       drawSet();
       drawForm();
-      checkIncomingSharedImage();
+      checkIncomingShare();
     })();
   </script>
 </body>

@@ -12,27 +12,47 @@ self.addEventListener("activate", function (event) {
 self.addEventListener("fetch", function (event) {
   var url = new URL(event.request.url);
 
-  // Tangkap gambar yang dibagikan dari menu Bagikan (Share) Android
+  // Tangkap gambar atau teks yang dibagikan dari menu Bagikan (Share) Android
   if (event.request.method === "POST" && url.searchParams.has("share-target")) {
     event.respondWith(
       (async function () {
         try {
           var formData = await event.request.formData();
+          var cache = await caches.open(SHARE_CACHE);
           var file = formData.get("image");
-          if (file) {
-            var cache = await caches.open(SHARE_CACHE);
+          var sharedText = [
+            formData.get("title"),
+            formData.get("text"),
+            formData.get("url")
+          ].filter(Boolean).join("\n").trim();
+
+          if (file && file.size > 0) {
             await cache.put(
               "/shared-receipt-image",
               new Response(file, {
                 headers: { "Content-Type": file.type || "image/jpeg" }
               })
             );
+          } else if (sharedText) {
+            await cache.put(
+              "/shared-receipt-text",
+              new Response(sharedText, {
+                headers: { "Content-Type": "text/plain; charset=utf-8" }
+              })
+            );
           }
         } catch (err) {
-          // Tetap alihkan ke aplikasi utama meski gagal menyimpan cache
+          // Tetap lanjutkan pengalihan meski cache gagal
         }
-        return Response.redirect("./?shared=1", 303);
+        var redirectUrl = new URL("./?shared=1", self.location.href).href;
+        return Response.redirect(redirectUrl, 303);
       })()
     );
+    return;
+  }
+
+  // Biarkan permintaan GET berjalan normal lewat jaringan
+  if (event.request.method === "GET") {
+    event.respondWith(fetch(event.request));
   }
 });
