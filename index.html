@@ -77,16 +77,16 @@ function draft(){
  var t=T[cur],b=cur=="belanja",tx={no:"INV-"+String(S.n).padStart(4,"0"),ts:Date.now(),t:cur,v:Object.assign({},vals),items:b?items.map(function(x){return Object.assign({},x)}):null};
  tx.amt=b?items.reduce(function(s,x){return s+(+x.q||0)*(+x.p||0)},0):(+vals.amt||0);
  tx.adm=b?0:(vals.adm!==undefined&&vals.adm!==""?+vals.adm:(+S.admin[cur]||0));
- tx.total=tx.amt+tx.adm;tx.bayar=+vals.bayar||0;return tx}
+ tx.adl=b?0:(vals.adl!==undefined&&vals.adl!==""?+vals.adl:(+(S.adminL||{})[cur]||0));tx.total=tx.amt+tx.adl+tx.adm;tx.bayar=0;return tx}
 function lines(tx){
  var o=[],c=function(s){s=String(s);return " ".repeat(Math.max(0,(W-s.length)>>1))+s},
  r=function(a,b){a=String(a);b=String(b);var g=W-a.length-b.length;return g>0?a+" ".repeat(g)+b:a.slice(0,Math.max(1,W-b.length-1))+" "+b},d="-".repeat(W),t=T[tx.t];
  o.push(c(S.shop),c(S.addr),d,r("No",tx.no),r("Tgl",new Date(tx.ts).toLocaleString("id-ID",{dateStyle:"short",timeStyle:"short"})),d,c(t.n.toUpperCase()),"");
  if(tx.items){tx.items.forEach(function(x){o.push(String(x.n||"-").slice(0,W));o.push(r("  "+(+x.q||0)+" x "+fmt(x.p),fmt((+x.q||0)*(+x.p||0))))})}
  else{t.f.forEach(function(f){var v=tx.v[f[0]];if(!v)return;if(f[0]=="token"){o.push(f[1]);var m=[1,2,3][S.tok||0],pl=[5,3,2][S.tok||0],g=String(v).replace(/\s/g,"").match(/.{1,4}/g)||[];for(var q=0;q<g.length;q+=pl){var s=g.slice(q,q+pl).join(" "),w=Math.floor(W/m);o.push("\x01"+m+" ".repeat(Math.max(0,(w-s.length)>>1))+s)}}else o.push(r(f[1],v))});
-  o.push(r(t.a,fmt(tx.amt)));if(tx.adm)o.push(r("Biaya admin",fmt(tx.adm)))}
+  o.push(r(t.a,fmt(tx.amt)));if(tx.adl)o.push(r("Admin layanan",fmt(tx.adl)));if(tx.adm)o.push(r("Admin outlet",fmt(tx.adm)))}
  o.push(d,r("TOTAL",fmt(tx.total)));
- if(tx.bayar){o.push(r("Bayar",fmt(tx.bayar)),r("Kembali",fmt(Math.max(tx.bayar-tx.total,0))))}
+ 
  o.push(d,c(S.foot),"",c("Cek layanan lainnya:"),c("amat-bajualan.vercel.app"),"\x02","",c("Powered by Kasir Struk"),c("by Claude AI"),c("Developer Amat Bajualan"));if(tx.re)o.push(c("** CETAK ULANG **"));
  return o.join("\n")}
 function show(t){$("pv").innerHTML=t.split("\n").map(function(l){if(l=="\x02")return qrsvg();return l.charAt(0)=="\x01"?'<b style="font-size:'+12*l.charAt(1)+'px;line-height:1.2">'+esc(l.slice(2))+'</b>':esc(l)}).join("\n")}
@@ -98,8 +98,8 @@ function drawForm(){
  if(cur=="belanja"){items.forEach(function(it,i){h+='<div class="it"><input list="pl" data-i="'+i+'" data-k="n" value="'+esc(it.n)+'" placeholder="Barang" aria-label="Barang"><div class="qt"><button data-m="'+i+'" aria-label="Kurangi">−</button><input data-i="'+i+'" data-k="q" type="number" min="1" value="'+it.q+'" inputmode="numeric" aria-label="Jumlah"><button data-pl="'+i+'" aria-label="Tambah">+</button></div><input data-i="'+i+'" data-k="p" type="number" min="0" value="'+it.p+'" inputmode="numeric" aria-label="Harga"><button data-d="'+i+'" aria-label="Hapus">×</button></div>'});h+='<button id="ai">Tambah barang</button><div style="height:10px"></div>'}
  else{t.f.forEach(function(f){h+='<label>'+f[1]+'<input data-v="'+f[0]+'" value="'+esc(vals[f[0]])+'"></label>'});
   if(cur=="token")h+='<label>Ukuran token<select data-z="tok"><option value="0"'+(!+S.tok?" selected":"")+'>Normal</option><option value="1"'+(S.tok==1?" selected":"")+'>Besar (2x)</option><option value="2"'+(S.tok==2?" selected":"")+'>Sangat besar (3x)</option></select></label>';
-  h+='<label>'+t.a+' (Rp)<input data-v="amt" type="number" min="0" inputmode="numeric" value="'+esc(vals.amt)+'"></label><label>Biaya admin (Rp)<input data-v="adm" type="number" min="0" inputmode="numeric" value="'+(vals.adm!==undefined?esc(vals.adm):(+S.admin[cur]||0))+'"></label>'}
- h+='<label>Dibayar (Rp)<input data-v="bayar" type="number" min="0" inputmode="numeric" value="'+esc(vals.bayar)+'"></label>';
+  h+='<label>'+t.a+' (Rp)<input data-v="amt" type="number" min="0" inputmode="numeric" value="'+esc(vals.amt)+'"></label><label>Admin layanan (Rp)<input data-v="adl" type="number" min="0" inputmode="numeric" value="'+(vals.adl!==undefined?esc(vals.adl):(+(S.adminL||{})[cur]||0))+'"></label><label>Admin outlet (Rp)<input data-v="adm" type="number" min="0" inputmode="numeric" value="'+(vals.adm!==undefined?esc(vals.adm):(+S.admin[cur]||0))+'"></label>'}
+ 
  $("form").innerHTML=h;live()}
 $("type").addEventListener("change",function(){cur=this.value;vals={};drawForm()});
 $("form").addEventListener("input",function(e){var t=e.target,v=t.getAttribute("data-v"),i=t.getAttribute("data-i");if(t.getAttribute("data-z")){S.tok=t.value;save();live();return}
@@ -140,12 +140,12 @@ $("file").addEventListener("change",async function(){
  var f=this.files[0];this.value="";if(!f)return;
  var sm=window.claude&&claude.use?await claude.use("sample"):null;
  if(!sm){bar("Fitur baca foto tidak tersedia di sini.");return}
- var t=T[cur],keys=cur=="belanja"?'{"items":[{"n":"nama barang","q":jumlah,"p":harga satuan}]}':'{'+t.f.map(function(x){return '"'+x[0]+'":"'+x[1]+'"'}).concat(['"amt":nominal angka tanpa titik']).join(",")+'}';
+ var t=T[cur],keys=cur=="belanja"?'{"items":[{"n":"nama barang","q":jumlah,"p":harga satuan}]}':'{'+t.f.map(function(x){return '"'+x[0]+'":"'+x[1]+'"'}).concat(['"amt":nominal angka tanpa titik','"adl":biaya admin yang tertera di foto, angka']).join(",")+'}';
  bar("Membaca foto...");
- try{var r=await sm.json("Baca foto struk atau tagihan ini. Jawab hanya dengan JSON, tanpa teks lain, dengan bentuk "+keys+". Kosongkan nilai yang tidak terlihat. Jangan menebak angka.",{images:[f]});
+ try{var r=await sm.json("Baca foto struk atau tagihan ini. Jawab hanya dengan JSON, tanpa teks lain, dengan bentuk "+keys+". Kosongkan nilai yang tidak terlihat. Jangan menebak angka. Untuk amt isi hanya tagihan pokok (misalnya RP TAG PLN atau Tagihan), tanpa biaya admin dan tanpa total pembayaran. Isi adl dengan biaya admin yang tertera di foto. Isi per dengan periode seperti BL/TH dan id dengan nomor pelanggan seperti IDPEL.",{images:[f]});
   if(cur=="belanja"&&r.items&&r.items.length)items=r.items.map(function(x){return {n:String(x.n||""),q:+x.q||1,p:+x.p||0}});
   else Object.keys(r).forEach(function(k){if(k!="items"&&r[k]!=null&&r[k]!=="")vals[k]=String(r[k])});
-  drawForm();bar("Selesai dibaca. Periksa dulu semua isian, terutama angka, sebelum mencetak.")}
+  drawForm();bar("Selesai dibaca. Admin layanan diisi dari foto, admin outlet memakai pengaturanmu. Periksa dulu semua isian, terutama angka, sebelum mencetak.")}
  catch(e){bar("Gagal membaca foto"+(e&&e.code=="not_granted"?": izin ditolak.":"."))}});
 
 function drawHist(){var h='<h2>Riwayat transaksi</h2>';
@@ -165,14 +165,14 @@ function drawRep(){
 $("p-l").addEventListener("change",function(e){if(e.target.id=="lm"){lm=e.target.value;drawRep()}});
 
 function drawSet(){
- var h='<h2>Toko</h2><label>Nama toko<input data-s="shop" value="'+esc(S.shop)+'"></label><label>Alamat dan telepon<input data-s="addr" value="'+esc(S.addr)+'"></label><label>Catatan kaki<input data-s="foot" value="'+esc(S.foot)+'"></label><h2>Biaya admin per layanan (Rp)</h2>';
- Object.keys(T).forEach(function(k){if(k!="belanja")h+='<label>'+T[k].n+'<input type="number" min="0" inputmode="numeric" data-a="'+k+'" value="'+(+S.admin[k]||0)+'"></label>'});
+ var h='<h2>Toko</h2><label>Nama toko<input data-s="shop" value="'+esc(S.shop)+'"></label><label>Alamat dan telepon<input data-s="addr" value="'+esc(S.addr)+'"></label><label>Catatan kaki<input data-s="foot" value="'+esc(S.foot)+'"></label><h2>Biaya admin per layanan (Rp)</h2><p class="mute">Kolom kiri: admin layanan (dari aplikasi atau penyedia). Kolom kanan: admin outlet milikmu. Otomatis terisi di Kasir.</p>';
+ Object.keys(T).forEach(function(k){if(k!="belanja")h+='<div class="li" style="align-items:center"><span>'+T[k].n+'</span><span style="display:flex;gap:6px"><input style="width:84px" type="number" min="0" inputmode="numeric" aria-label="Admin layanan '+T[k].n+'" data-l="'+k+'" value="'+(+(S.adminL||{})[k]||0)+'"><input style="width:84px" type="number" min="0" inputmode="numeric" aria-label="Admin outlet '+T[k].n+'" data-a="'+k+'" value="'+(+S.admin[k]||0)+'"></span></div>'});
  h+='<h2>Daftar produk</h2>';
  S.prod.forEach(function(p,i){h+='<div class="li"><span>'+esc(p.n)+'</span><span>Rp '+fmt(p.p)+' <button data-x="'+i+'" aria-label="Hapus">×</button></span></div>'});
  h+='<div class="it" style="grid-template-columns:1fr 100px auto;margin-top:8px"><input id="pn" placeholder="Nama produk"><input id="pp" type="number" min="0" inputmode="numeric" placeholder="Harga"><button id="pa">Tambah</button></div><p class="mute">Data tersimpan di peramban HP ini saja. Jangan hapus data situs agar riwayat aman.</p>';
  $("p-a").innerHTML=h;
  $("pl").innerHTML=S.prod.map(function(p){return '<option value="'+esc(p.n)+'">'}).join("")}
-$("p-a").addEventListener("input",function(e){var s=e.target.getAttribute("data-s"),a=e.target.getAttribute("data-a");
+$("p-a").addEventListener("input",function(e){var s=e.target.getAttribute("data-s"),a=e.target.getAttribute("data-a"),l=e.target.getAttribute("data-l");if(l){S.adminL=S.adminL||{};S.adminL[l]=+e.target.value||0;save();live();return}
  if(s)S[s]=e.target.value;if(a)S.admin[a]=+e.target.value||0;save();live()});
 $("p-a").addEventListener("click",function(e){var x=e.target.getAttribute("data-x");
  if(x!==null){S.prod.splice(+x,1);save();drawSet()}
